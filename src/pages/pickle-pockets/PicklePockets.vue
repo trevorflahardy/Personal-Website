@@ -95,7 +95,7 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
             <h2>So now I run a pickleball company</h2>
             <div class="story">
                 <p>I started Pickle Pockets in August 2025, while studying computer science. I design the holders, print them and sell them.</p>
-                <p>The shop runs on Shopify. I set up the storefront, the search listings and automatic fulfilment, and I run the ads on Instagram and Meta.</p>
+                <p>I built the online shop too, and I run the ads for it. It’s a Shopify store, with fulfilment set up to run on its own.</p>
                 <p>Local pickleball clubs and shops stock it too. What players tell them, and me, goes into the next version.</p>
             </div>
             <a href="https://picklepockets.shop" target="_blank" rel="noopener">Visit picklepockets.shop</a>
@@ -173,7 +173,8 @@ fieldset input:checked { box-shadow: 0 0 0 3px var(--night), 0 0 0 6px #fff; }
 .copy { width: min(30rem, 42vw); }
 .copy > * + * { margin-top: 1.1rem; }
 
-.business { position: relative; padding: clamp(5rem, 12vh, 9rem) 6vw; background: var(--night); }
+.business { position: relative; padding: clamp(5rem, 12vh, 9rem) 5vw; background: var(--night); }
+.business::before { content: ""; position: absolute; inset: auto 0 100%; height: 40vh; background: linear-gradient(0deg, var(--night), transparent); pointer-events: none; }
 .business h2 { max-width: 15em; }
 .story { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5rem; margin: 3rem 0; max-width: 76rem; }
 .business a { display: inline-flex; align-items: center; }
