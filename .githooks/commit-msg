@@ -1,0 +1,5 @@
+#!/bin/sh
+# Checks the commit message format. Skipped until dependencies are installed.
+commitlint=./node_modules/.bin/commitlint
+[ -x "$commitlint" ] || exit 0
+exec "$commitlint" --edit "$1"

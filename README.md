@@ -30,6 +30,21 @@ npm run dev
 npm run build
 ```
 
+## Commits and Releases
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), such as `fix(router): keep scroll position on back`. A git hook checks each message locally (it is set up on install), and CI checks the commits and title of every pull request.
+
+Merging to `main` deploys the site, then publishes a GitHub release. The commit types decide the version:
+
+| Commit                                        | Release |
+| --------------------------------------------- | ------- |
+| `feat!:` or a `BREAKING CHANGE:` footer       | Major   |
+| `feat:`                                       | Minor   |
+| `fix:`, `perf:`                               | Patch   |
+| `chore:`, `ci:`, `docs:`, `refactor:`, others | None    |
+
+The git tag is the source of truth for the version, so `package.json` stays at `0.0.0`.
+
 ## Previous Previews
 
 ## Progress Tracking
