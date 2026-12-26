@@ -9,6 +9,16 @@ disable-model-invocation: false
 > You are a UI implementation agent. Produce Vue 3 + Tailwind v4 code that follows every rule below.
 > Reference: this repo is Vue 3 + TS + Tailwind v4 (config lives in `src/index.css` via `@theme`, NO `tailwind.config.js`).
 
+## 0. WebGL glass comes first
+
+The large panels (sidebar, main panel, footer) are real three.js glass. `src/glass/stage.ts` draws the room and the panes in one canvas behind the page, so the look does not depend on the browser's `backdrop-filter`.
+
+- To make an element a pane, add `v-glass-pane` (options: `radius`, `bevel`). Use it only for large panels that sit directly over the room, because WebGL glass cannot refract other DOM content.
+- Tune the look in `LIGHT` in `src/glass/stage.ts`. The room itself is `src/glass/room.ts`.
+- The CSS classes below still style small and nested surfaces. They also carry the whole page when there is no usable GPU, so keep them working.
+- Add `?glass=css` or `?glass=webgl` to the address to force either one.
+- Loading screens can await `glassSettled` from `src/glass/registry.ts`.
+
 ## 1. The Orb Principle (non-negotiable)
 
 Glassmorphism only works when there is multi-color depth behind the glass. `backdrop-filter: blur()` smears whatever sits behind. A flat background produces grey fog. This site's background is the **room image** (`/AptNight.png` in `App.vue`) — which naturally provides warm lamp bloom + cool shadow contrast. Never replace the room with a flat color.
