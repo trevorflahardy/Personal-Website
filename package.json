@@ -15,6 +15,7 @@
     "@fontsource-variable/brygada-1918": "^6.0.0",
     "@fontsource-variable/gabarito": "^6.0.0",
     "@fontsource-variable/noto-sans": "^6.0.0",
+    "@fontsource-variable/onest": "^6.0.0",
     "@vueuse/motion": "^3.0.3",
     "axios": "^1.13.2",
     "gsap": "^3.15.0",

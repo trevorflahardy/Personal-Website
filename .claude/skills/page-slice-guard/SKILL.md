@@ -1,63 +1,40 @@
 ---
 name: page-slice-guard
-description: Design thesis and implementation directives for the Slice Guard page — a 3D-print lab management system shown as an engineering blueprint on a drafting table. Use when editing src/pages/slice-guard.
+description: Design thesis and rules for the Slice Guard page, an enclosed lab-style 3D printer that prints a real file as you scroll and a request queue to approve or deny. Use when editing src/pages/slice-guard.
 ---
 
-# Slice Guard — The Blueprint
+# Slice Guard
 
 ## Thesis
 
-Slice Guard manages a fleet of 3D printers in a university makerspace. The page should feel like a **shop-drawing blueprint tacked to a drafting table**. Not a product landing page. Not a portfolio card. A blueprint.
+The page is a print lab with one realistic enclosed printer, silver with a dark front, like the large Bambu Lab machines Trev asked for. Scrolling prints a boat from the G-code that Slice Guard's own tests use. Then you become the lab staff and clear a queue of student requests, and whatever you approve gets printed.
 
-The old layout uses uniform rectangular tiles — "block architecture" in the user's words. The redesign **breaks the grid** into a technical-drawing layout: large numbered zones, dimension lines, callouts, plan-view schematics of the print lab with print beds labeled by status.
+This replaces the earlier blueprint design.
 
-## Visual palette
+## Structure
 
-- **Canvas**: cyanotype blueprint blue (`#0a3d6e` base, `#0d4a84` elevated). Not glass — a dense opaque wash, with a tight SVG cross-hatch pattern (25% alpha) on top to read as paper.
-- **Ink**: off-white (`#e8eef7`) drafting ink. Titles in **draftsman's sans** (`"IBM Plex Sans"` / fallback `SF Pro Display`), all uppercase, wide tracking (`0.1em`).
-- **Accent**: `--color-sliceguard: #38bdf8` (laser cyan) — used for dimension lines, callout circles, hover states.
-- **Secondary**: `--color-sliceguard-dim: #075985` for dimmed rules and secondary labels.
+One sticky canvas sits behind three chapters, then a flat section follows.
 
-## Structure — drafting plate
+1. The printer starts the boat. Scroll position sets how much of it exists.
+2. A close-up on the nozzle, with what the parser reads from the file.
+3. The queue. Approve or deny each ticket.
+4. What works today and what is still planned.
 
-One long vertical plate split into three zones. No cards. No shadows. Dimension lines and callout arrows replace borders.
+## Files
 
-### Zone A — Title block (top-right, like a real blueprint)
-A small corner block: project name, revision number, date, author, scale (e.g. `1:64`). Uses CSS grid for the fields with hairline borders. Fixed-size, 260px wide.
+- `public/slice-guard/benchy.bin` is the toolpath from `backend/tests/slices/benchy_sliced.3mf`, packed as described in `toolpath.ts`. The 240 layers, 35 minutes and 9.5 grams come from that file.
+- `toolpath.ts` also slices the simple shapes for the demo tickets.
+- `printer-scene.ts` draws one bead per line of G-code and moves the head to match.
+- `queue.ts` holds the made-up requests and the replies.
 
-### Zone B — Plan view
-A 2D schematic of the print lab: 12 rectangles representing print beds in a 4×3 grid, but rendered as **wireframe outlines** (1px cyan), each labeled with an ID (`BED-01`, `BED-02`, ...) and a status glyph (IDLE / PRINTING / ERROR). Hovering a bed highlights it and draws a dimension line to a callout panel on the right describing current job.
+## Rules
 
-### Zone C — Feature callouts
-Three numbered callouts, each annotated with a **leader line** (SVG polyline) connecting a number bubble (e.g. `①`, `②`, `③`) to the feature description in the margin. Callouts reference areas in Zone B.
-
-### Zone D — Specification table
-A dense tabular spec list — `mono`, 16 rows, two columns (property / value). Alternating row shading via `background-color: rgba(56,189,248,0.04)` on even rows. Row height 28px.
-
-### Zone E — Revisions footer
-A "revisions" table like the corner of real blueprints: rev / date / description / approved-by.
-
-## Motion
-
-Motion here is **restrained** — a blueprint doesn't animate. Exceptions:
-- Leader lines **draw on** (SVG `stroke-dasharray` animation) when scrolled into view.
-- Bed status glyphs **blink** slowly (3s pulse) for `PRINTING` beds.
-- Hover on a bed triggers a 200ms cyan glow + dimension-line reveal.
-
-## Do / don't
-
-- **Don't** use `glass-card`, `glass-regular`, or any of the glass utility classes. This page is opaque paper, not transparent glass.
-- **Don't** use `rounded-xl` / `rounded-2xl`. Blueprints have sharp corners — `rounded-none` or at most `rounded-sm`.
-- **Don't** use the uniform 3-column features grid. Break the grid.
-- **Do** use `border-cyan-500/20` hairline borders liberally.
-- **Do** use monospace for every number, dimension, and label.
-- **Do** include at least one real dimension line somewhere (SVG with arrowheads and a measurement label).
-
-## Files to touch
-
-- `src/pages/slice-guard/SliceGuard.vue` — full rewrite.
-- `src/pages/slice-guard/bed-fleet.ts` — new, seed data for the 12 print beds (id, status, current job, material, elapsed).
-
-## Color note
-
-Slice Guard's existing cyan accent clashes visually with Baro-RS's amber when the pages sit next to each other in the sidebar. That's OK — the sidebar uses its own accent swatches. The page canvases should feel like entirely different workshops.
+- Facts come from github.com/trevorflahardy/slice-guard. Approving and denying is on the README's plan, not in the code, and the parser isn't connected to uploads. Keep saying so until that changes.
+- Trev called the cartoon version too cartoony. Keep real materials, studio light, and a plain gray wall. The plastic is the only strong color.
+- The printer is our own model. No maker's name or logo, and no wording that suggests an endorsement.
+- The bed sinks as the print grows. The head only moves sideways, because that is how these machines work.
+- Type is Onest: bold for the name, medium for headings.
+- Say why it exists first: a university lab with 12 printers and many students.
+- Jokes belong in the tickets. Everything else is plain, first person and sentence case.
+- No blueprint grids, monospace labels, revision tables or section numbers.
+- The scene loads with a dynamic import, pauses off screen and disposes on unmount. With reduced motion each scroll step draws one still frame. Without WebGL, `FlatBenchy.vue` draws the same toolpath from the side.
