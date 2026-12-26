@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Shown when WebGL is missing. Same three slots, drawn flat.
-defineProps<{ loaded: number; clipped: boolean; colour: string }>();
+defineProps<{ loaded: number; clipped: boolean }>();
 
 const slots = [{ x: 120, y: 200 }, { x: 200, y: 200 }, { x: 160, y: 269 }];
 const outward = [150, 30, 270];
@@ -20,13 +20,13 @@ const cradle = (i: number) => {
         <rect x="145" y="0" width="30" height="66" fill="#1f2933" />
         <g :transform="clipped ? '' : 'translate(0 14)'">
             <rect x="138" y="54" width="44" height="98" rx="21" fill="none" stroke="#c4cad0" stroke-width="8" />
-            <path d="M152 172V150a8 8 0 0 1 16 0v22" fill="none" :stroke="colour" stroke-width="7" />
+            <path d="M152 172V150a8 8 0 0 1 16 0v22" fill="none" stroke="#f1f0ec" stroke-width="7" />
             <g v-for="(s, i) in slots" :key="i">
                 <g v-if="i < loaded" :transform="`translate(${s.x} ${s.y})`">
                     <circle r="36" fill="#d3ec15" />
                     <circle v-for="[x, y] in holes" :key="`${x}${y}`" :cx="x * 1.4" :cy="y * 1.4" r="3.6" fill="#7f8f0a" />
                 </g>
-                <path :d="cradle(i)" fill="none" :stroke="colour" stroke-width="7" stroke-linecap="round" />
+                <path :d="cradle(i)" fill="none" stroke="#f1f0ec" stroke-width="7" stroke-linecap="round" />
             </g>
         </g>
     </svg>

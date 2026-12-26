@@ -146,11 +146,11 @@ export function createPocketScene(canvas: HTMLCanvasElement, options: Options) {
     // ── Materials ───────────────────────────────────────────────────────────
     const layerMap = stripes();
     layerMap.repeat.set(1, 62);
-    const sideMat = new THREE.MeshStandardMaterial({ roughness: 0.42, bumpMap: layerMap, bumpScale: 0.9 });
+    const sideMat = new THREE.MeshStandardMaterial({ color: '#f1f0ec', roughness: 0.42, bumpMap: layerMap, bumpScale: 0.9 });
     const topMap = stripes();
     topMap.repeat.set(1, 34);
     topMap.rotation = Math.PI / 4;
-    const topMat = new THREE.MeshStandardMaterial({ roughness: 0.46, bumpMap: topMap, bumpScale: 0.35 });
+    const topMat = new THREE.MeshStandardMaterial({ color: '#f1f0ec', roughness: 0.46, bumpMap: topMap, bumpScale: 0.35 });
     const plastic = [topMat, sideMat];
     const metal = new THREE.MeshStandardMaterial({ color: '#c4cad0', metalness: 1, roughness: 0.27 });
     const steel = new THREE.MeshStandardMaterial({ color: '#8f979e', metalness: 1, roughness: 0.35 });
@@ -286,8 +286,6 @@ export function createPocketScene(canvas: HTMLCanvasElement, options: Options) {
     let night = 0;
     let nightTarget = 0;
     const pose: Pose = { ...WIDE[0] };
-    const colour = new THREE.Color('#f1f0ec');
-    const shown = colour.clone();
     const day = new THREE.Color('#fff1d8');
     const lamps = new THREE.Color('#dfe9ff');
 
@@ -376,10 +374,6 @@ export function createPocketScene(canvas: HTMLCanvasElement, options: Options) {
             g.visible = b.state !== 'away';
         }
 
-        const k = damp(6, dt, still);
-        shown.lerp(colour, k);
-        topMat.color.copy(shown);
-        sideMat.color.copy(shown);
         night += (nightTarget - night) * damp(3, dt, still);
         sun.color.lerpColors(day, lamps, night);
         sun.intensity = 3.1 - night * 0.7;
@@ -495,7 +489,6 @@ export function createPocketScene(canvas: HTMLCanvasElement, options: Options) {
         load: () => load(),
         release: () => release(),
         setClipped(on: boolean) { clipped = on; if (on) yawSpeed = 0; else yawSpeed = 1.4; invalidate(); },
-        setColour(hex: string) { colour.set(hex); invalidate(); },
         setNight(on: boolean) { nightTarget = on ? 1 : 0; invalidate(); },
         setChapter(t: number) { if (t !== chapter) { chapter = t; invalidate(); } },
         ready: view.prepare(),

@@ -6,7 +6,6 @@ import { useScene } from '@/composables/useScene';
 import { useTheme } from '@/composables/useTheme';
 import CourtBackdrop from './CourtBackdrop.vue';
 import FlatPocket from './FlatPocket.vue';
-import { colours, type Colour } from './pocket-content';
 
 useLenis();
 const { isDark } = useTheme();
@@ -18,7 +17,6 @@ const canvas = useTemplateRef<HTMLCanvasElement>('canvas');
 const near = ref(0); // 0 at the top, 1 once the close-up fills the screen
 const loaded = ref(3);
 const clipped = ref(true);
-const colour = ref<Colour>(colours[0]);
 
 const { scene, failed } = useScene(canvas, async (el, reducedMotion) => {
     const { createPocketScene } = await import('./pocket-scene');
@@ -34,7 +32,6 @@ const status = computed(() => {
 });
 
 watch(clipped, (on) => scene.value?.setClipped(on));
-watch(colour, (c) => scene.value?.setColour(c.hex));
 watch([isDark, scene], () => scene.value?.setNight(isDark.value));
 
 let scroller: HTMLElement | null = null;
@@ -44,7 +41,7 @@ const onScroll = () => {
     near.value = Math.min(1, Math.max(0, 1 - second.value.getBoundingClientRect().top / h));
     scene.value?.setChapter(near.value);
 };
-watch(scene, (s) => { if (s) { s.setColour(colour.value.hex); onScroll(); } });
+watch(scene, onScroll);
 onMounted(() => {
     scroller = document.querySelector('#main-content');
     scroller?.addEventListener('scroll', onScroll, { passive: true });
@@ -79,11 +76,6 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
                     <div class="copy">
                         <h2>Printed to give a little</h2>
                         <p>The holder is PETG, a plastic that flexes before it breaks. That matters for something you push a ball into and pull a ball out of all day.</p>
-                        <p>It comes in seven colours.</p>
-                        <div class="swatches" role="group" aria-label="Holder colour">
-                            <button v-for="c in colours" :key="c.name" type="button" :aria-pressed="colour === c" :aria-label="c.name" :title="c.name" :style="{ '--c': c.hex }" @click="colour = c" />
-                        </div>
-                        <p class="status" aria-live="polite">{{ colour.name }}</p>
                         <p class="fine">The 3D model here was made for this page. It isn’t the file I print.</p>
                     </div>
                 </section>
@@ -91,7 +83,7 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
 
             <div class="layer front">
                 <canvas v-show="!failed" ref="canvas" :class="{ ready: scene }" aria-hidden="true" />
-                <FlatPocket v-if="failed" :loaded="loaded" :clipped="clipped" :colour="colour.hex" />
+                <FlatPocket v-if="failed" :loaded="loaded" :clipped="clipped" />
             </div>
         </div>
 
@@ -191,18 +183,6 @@ h1 {
 .closer { display: flex; align-items: center; justify-content: flex-end; min-height: 100vh; min-height: 100dvh; margin-top: 30vh; padding: 5rem 6vw; }
 .copy { width: min(27rem, 40vw); }
 .copy > * + * { margin-top: 1.1rem; }
-.swatches { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-.swatches button {
-    width: 2.75rem;
-    height: 2.75rem;
-    border-radius: 50%;
-    background: var(--c);
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35);
-    cursor: pointer;
-    transition: transform 140ms ease-out, box-shadow 140ms ease-out;
-}
-.swatches button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--play), 0 0 0 6px #fff; }
-.swatches button:active { transform: scale(0.92); }
 .fine { font-size: 0.95rem; opacity: 0.85; }
 
 .business { position: relative; padding: clamp(5rem, 12vh, 9rem) 6vw; background: var(--night); }
@@ -214,8 +194,6 @@ h1 {
     .hero { grid-template: 1fr auto auto / 1fr; gap: 1rem; padding: 4.6rem 1.25rem 1.5rem; }
     h1 { flex-direction: column; font-size: 15vw; align-self: end; }
     .buttons button { padding: 0 0.85rem; font-size: 0.95rem; }
-    .swatches { gap: 0.5rem; }
-    .swatches button { width: 2.5rem; height: 2.5rem; }
     .lead { grid-row: 2; align-self: end; font-size: 1.05rem; }
     .controls { grid-row: 3; justify-self: start; max-width: none; }
     .hint { display: none; }
@@ -224,7 +202,7 @@ h1 {
     .copy > * + * { margin-top: 0.8rem; }
     .story { grid-template-columns: 1fr; gap: 1.25rem; }
 }
-@media (prefers-reduced-motion: reduce) { canvas, .buttons button, .swatches button { transition: none; } }
+@media (prefers-reduced-motion: reduce) { canvas, .buttons button { transition: none; } }
 
 /* Text fades as it scrolls up over the scene. */
 @supports (animation-timeline: view()) {
