@@ -12,9 +12,12 @@
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^6.0.0",
+    "@fontsource-variable/bricolage-grotesque": "^6.0.0",
     "@fontsource-variable/brygada-1918": "^6.0.0",
     "@fontsource-variable/caveat": "^6.0.0",
     "@fontsource-variable/gabarito": "^6.0.0",
+    "@fontsource-variable/instrument-sans": "^6.0.0",
+    "@fontsource-variable/martian-mono": "^6.0.0",
     "@fontsource-variable/noto-sans": "^6.0.0",
     "@fontsource-variable/onest": "^6.0.0",
     "@fontsource/libertinus-serif": "^6.0.0",

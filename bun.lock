@@ -6,9 +6,12 @@
       "name": "personal-website",
       "dependencies": {
         "@fontsource-variable/archivo": "^6.0.0",
+        "@fontsource-variable/bricolage-grotesque": "^6.0.0",
         "@fontsource-variable/brygada-1918": "^6.0.0",
         "@fontsource-variable/caveat": "^6.0.0",
         "@fontsource-variable/gabarito": "^6.0.0",
+        "@fontsource-variable/instrument-sans": "^6.0.0",
+        "@fontsource-variable/martian-mono": "^6.0.0",
         "@fontsource-variable/noto-sans": "^6.0.0",
         "@fontsource-variable/onest": "^6.0.0",
         "@fontsource/libertinus-serif": "^6.0.0",
@@ -194,11 +197,17 @@
 
     "@fontsource-variable/archivo": ["@fontsource-variable/archivo@6.0.0", "", {}, "sha512-dWLt400bTsv722kvSHbtY82TljY6zreUEJijKQtJfbrR3hv9jO/xknO0wrYQegcWAe0Ymf3HGjjJ6cuAb01QyA=="],
 
+    "@fontsource-variable/bricolage-grotesque": ["@fontsource-variable/bricolage-grotesque@6.0.0", "", {}, "sha512-9A6haun74vEn924iMR46VtYZMO1wtHG3RLl6UK4g1Wd+1PP2ZIYzDz8do2VvQ75+12tywg4o8qHcCMIh9G4NIg=="],
+
     "@fontsource-variable/brygada-1918": ["@fontsource-variable/brygada-1918@6.0.0", "", {}, "sha512-EhHtjXHDlMMQrpzCdnlcIh40tn+5IHzY/N6SHOsCBPPwUtVJF1XLdm+twfiVgbocc8JxVF4iogBgGQpM4hkv/g=="],
 
     "@fontsource-variable/caveat": ["@fontsource-variable/caveat@6.0.0", "", {}, "sha512-W4DkoHIs12+2Vr2AioWXn334ko2MZn5JAVHT4QBB54ib5vw+F4nAooT6uaJtYzTOdCAStM7Jwh2zzSdSUZAESw=="],
 
     "@fontsource-variable/gabarito": ["@fontsource-variable/gabarito@6.0.0", "", {}, "sha512-IN/BAAkPkBMyVUvlE+abc/rVHFctQQgOViJtjvDubX369nPmrybDFkXvW9r64W+aVgm+E8Xwr6l3HLo9U6+auA=="],
+
+    "@fontsource-variable/instrument-sans": ["@fontsource-variable/instrument-sans@6.0.0", "", {}, "sha512-UJWJYFz3JCywONO20dGkJZKIUUgQqQ0RmjMrI57pbz+YbujPUWU1bwyvLo+/mNy/e0Hi6H7qJwVdtkD0zrQn2A=="],
+
+    "@fontsource-variable/martian-mono": ["@fontsource-variable/martian-mono@6.0.0", "", {}, "sha512-7ceLF9LUp3h1gBft7Ic2mD59zzB/k6sDSg/5+0yY8Z0oZdAisJeZAqGcdOdfwK3sLw8YAFHgoFyNPROQMR54fA=="],
 
     "@fontsource-variable/noto-sans": ["@fontsource-variable/noto-sans@6.0.0", "", {}, "sha512-fww9BuRXNVZvC0clVIkEo4wNAAuE0evMGOzm8/ZgETjBh0a1GUHLfImlFGvUlopL+6Fu6hGCr2i4dctNTB68DA=="],
 
