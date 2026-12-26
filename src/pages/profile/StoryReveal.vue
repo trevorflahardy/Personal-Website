@@ -41,7 +41,7 @@ useScrollScene(({ gsap }) => {
         </p>
         <p
             class="story-text max-w-5xl text-2xl sm:text-3xl md:text-4xl lg:text-[2.6rem] leading-snug lg:leading-tight font-semibold tracking-tight text-white text-pretty">
-            I'm a Computer Science student at the
+            I'm a software engineer at Chargebacks911 with a Computer Science degree from the
             <span class="text-emerald-400">University of South Florida</span>,
             and tech has been part of my life for as long as I can remember.
             It's not just about users — it's about
