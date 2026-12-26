@@ -16,16 +16,18 @@ concurrency:
 
 jobs:
   capture:
-    name: Capture (${{ matrix.shard }}/4)
+    name: Capture (${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        # An odd number, because every page is captured four ways. With four
+        # machines, one of them got every page's slowest capture.
+        shard: [1, 2, 3, 4, 5]
     env:
       PLAYWRIGHT: ${{ github.workspace }}/../playwright
-      SHARD: ${{ matrix.shard }}/4
+      SHARD: ${{ matrix.shard }}/5
     steps:
       - name: Checkout
         uses: actions/checkout@v7
