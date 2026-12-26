@@ -4,7 +4,9 @@ recoloured in places, given clips and compressed by tools/table-worlds/town.mjs,
 which lists every model by its id. Each one's page is
 https://polyfork.dev/asset/<id>.
 
+The homes, shops, pools, coupe, sedan, supercar and kei truck are our own.
+
 Walking, talking, dancing and standing clips are from Quaternius's Universal
 Animation Library (CC0), as published by Polyfork.
 
-The lettering is Gabarito (SIL Open Font License 1.1).
+The lettering is Inter (SIL Open Font License 1.1).

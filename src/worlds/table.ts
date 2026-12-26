@@ -27,6 +27,7 @@ import { Court } from "./court";
 import { approach, clamp01, lerp, ramp } from "./ease";
 import { Garage } from "./garage";
 import { Gym } from "./gym";
+import { DEPTH, PLACES, PLOT_LIFT } from "./map";
 import { PHOTO, RoomModel, TABLE } from "./room";
 import { table, WORLD_KEYS, type WorldKey } from "./state";
 import { Town } from "./town";
@@ -38,14 +39,11 @@ import type { World } from "./world";
 // All of it is drawn to a texture that the glass stage uses as its backdrop, so
 // the glass bends the town like anything else behind it.
 
-/** Room metres to one metre in town. */
-const SCALE = 0.0176;
+/** Room metres to one metre in town. The whole map fits on the tabletop. */
+const SCALE = 0.0082;
 /** Middle of each stop's plot, in town. The plots are 9.2 by 4.7. */
-const PLOTS: Record<WorldKey, Vector3> = {
-    garage: new Vector3(-19, 0.2, 2.4),
-    gym: new Vector3(0, 0.2, 2.4),
-    court: new Vector3(19, 0.2, 2.4),
-};
+const plot = (key: WorldKey) => new Vector3(PLACES[key].x, PLOT_LIFT, PLACES[key].z);
+const PLOTS: Record<WorldKey, Vector3> = { garage: plot("garage"), gym: plot("gym"), court: plot("court") };
 const MAKERS = { garage: Garage, gym: Gym, court: Court };
 const LAST = WORLD_KEYS.length;
 /** Focal length over screen height, for a 34 degree view from above. */
@@ -60,6 +58,8 @@ interface Shot {
     across: number;
     /** How far down it looks, in radians. */
     pitch: number;
+    /** Which way round it stands, in radians. */
+    yaw: number;
 }
 
 export class Table {
@@ -73,9 +73,9 @@ export class Table {
     private readonly loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     private readonly sky = new HemisphereLight(0xffffff, 0xa89a80, 1);
     private readonly key = new DirectionalLight(0xffffff, 1);
-    private readonly lamps = [new PointLight(0xffd9a0, 0, 0.16, 1.6), new PointLight(0xffd9a0, 0, 0.16, 1.6)];
-    private readonly text = new MeshStandardMaterial({ color: 0xfff1d8, emissive: 0xffe9c4, roughness: 0.42 });
-    private readonly edge = new MeshStandardMaterial({ color: 0x3a2417, roughness: 0.6 });
+    private readonly lamps = [new PointLight(0xffd9a0, 0, 9 * SCALE, 1.6), new PointLight(0xffd9a0, 0, 9 * SCALE, 1.6)];
+    private readonly text = new MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, roughness: 0.35 });
+    private readonly edge = new MeshStandardMaterial({ color: 0x8d97a6, roughness: 0.4 });
     private readonly accent = new MeshStandardMaterial({ color: 0xf0a02c, emissive: 0xf0a02c, emissiveIntensity: 0.5, roughness: 0.4 });
     private readonly target = new WebGLRenderTarget(1, 1, {
         type: HalfFloatType,
@@ -101,7 +101,7 @@ export class Table {
     ) {
         this.camera.matrixAutoUpdate = false;
         this.room = new RoomModel(wake);
-        this.board.position.copy(TABLE).y += 1.7 * SCALE;
+        this.board.position.copy(TABLE).y += DEPTH * SCALE;
         this.board.scale.setScalar(SCALE);
         this.board.add(this.weather.group, ...this.lamps);
 
@@ -109,8 +109,8 @@ export class Table {
         key.castShadow = true;
         key.shadow.mapSize.set(2048, 2048);
         key.shadow.radius = 3;
-        key.shadow.bias = -0.0006;
-        key.shadow.normalBias = 0.0012;
+        key.shadow.bias = -0.0004;
+        key.shadow.normalBias = 0.07 * SCALE;
         this.scene.add(this.room.group, this.board, this.sky, key, key.target);
     }
 
@@ -123,7 +123,7 @@ export class Table {
                 model("traffic"),
                 model("people"),
                 model("shells"),
-                fetch("/worlds/gabarito.json")
+                fetch("/worlds/inter.json")
                     .then((response) => response.json() as Promise<FontData>)
                     .then((data): Font => new FontLoader().parse(data)),
                 ...WORLD_KEYS.map(model),
@@ -138,6 +138,7 @@ export class Table {
                 const shell = shells.scene.getObjectByName(`${key}_shell`);
                 if (shell) world.cover(shell);
                 world.root.position.copy(PLOTS[key]);
+                world.root.rotation.y = PLACES[key].turn;
                 this.board.add(world.root);
                 return [key, world] as const;
             });
@@ -193,7 +194,7 @@ export class Table {
         this.light(night, environment);
         this.pick();
 
-        const pitch = this.shot(1).pitch;
+        const { pitch, yaw } = this.shot(1);
         WORLD_KEYS.forEach((key, i) => {
             const world = this.worlds[key];
             if (!world) return;
@@ -204,14 +205,14 @@ export class Table {
             if (!world.root.visible) return;
             world.update(
                 { w, time, dt: step, night, hold: table.hold, presses: table.presses, pointer: table.pointer },
-                this.yaw,
+                this.yaw + yaw - PLACES[key].turn,
                 pitch,
             );
             const near = ramp(Math.abs(w), 0.4, 0.15);
             if (near <= 0) return;
             world.lamps.forEach((at, n) => {
-                this.lamps[n].position.copy(at).add(PLOTS[key]);
-                this.lamps[n].intensity = world.lampPower * night * near * 0.012;
+                this.lamps[n].position.copy(at).applyAxisAngle(UP, PLACES[key].turn).add(PLOTS[key]);
+                this.lamps[n].intensity = world.lampPower * night * near * 24 * SCALE ** 1.6;
             });
         });
         // Someone is always walking or driving, so the town keeps drawing.
@@ -235,7 +236,7 @@ export class Table {
     private shot(aspect: number): Shot {
         const p = this.progress;
         const tall = clamp01((1.15 - aspect) / 0.5);
-        const whole: Shot = { x: 0, y: 0, z: 0.5, across: lerp(104, 64, tall), pitch: 0.74 };
+        const whole: Shot = { x: 0, y: 0, z: 1, across: lerp(122, 78, tall), pitch: 0.78, yaw: 0 };
         const from = Math.min(LAST, Math.max(1, Math.floor(p)));
         const to = Math.min(LAST, from + 1);
         const t = clamp01(p - from);
@@ -246,9 +247,11 @@ export class Table {
         const near: Shot = {
             x: lerp(a.x, b.x, glide),
             y: 1.2,
-            z: a.z - 0.4,
-            across: lerp(23, 11.5, tall) + rise * lerp(20, 12, tall),
-            pitch: 0.53 + rise * 0.16,
+            z: lerp(a.z, b.z, glide) - 0.4,
+            across: lerp(23, 11.5, tall) + rise * lerp(26, 16, tall),
+            pitch: 0.53 + rise * 0.14,
+            // It turns on the way, so each place has a view of its own.
+            yaw: lerp(PLACES[WORLD_KEYS[from - 1]].turn, PLACES[WORLD_KEYS[to - 1]].turn, glide),
         };
         const away = (1 - ramp(p, 0.42, 0.98)) + ramp(p, LAST + 0.02, LAST + 0.5);
         const mix = (from: number, to: number) => lerp(from, to, away);
@@ -259,6 +262,7 @@ export class Table {
             // Zooming feels even when it multiplies.
             across: Math.exp(mix(Math.log(near.across), Math.log(whole.across))),
             pitch: mix(near.pitch, whole.pitch),
+            yaw: mix(near.yaw, whole.yaw),
         };
     }
 
@@ -274,18 +278,19 @@ export class Table {
         const focal = LENS * height;
         const distance = (shot.across * SCALE * focal) / width;
         eye.set(0, Math.sin(shot.pitch), Math.cos(shot.pitch)).multiplyScalar(distance);
-        eye.applyAxisAngle(UP, this.yaw);
+        const yaw = shot.yaw + this.yaw;
+        eye.applyAxisAngle(UP, yaw);
         look.set(shot.x, shot.y, shot.z).multiplyScalar(SCALE).add(this.board.position);
         eye.add(look);
 
         // Seated: exactly where the picture was taken, looking level.
         eye.lerp(SEAT, seated);
         camera.position.copy(eye);
-        camera.rotation.set(-shot.pitch * (1 - seated), this.yaw * (1 - seated), 0, "YXZ");
+        camera.rotation.set(-shot.pitch * (1 - seated), yaw * (1 - seated), 0, "YXZ");
         camera.updateMatrix();
         camera.updateMatrixWorld();
 
-        const near = 0.03;
+        const near = 0.02;
         const f = lerp(focal, PHOTO.focal * view.width, seated);
         const x = lerp(width * (narrow ? 0.5 : 0.53), view.left + view.width * 0.5, seated);
         const y = lerp(height * (narrow ? 0.66 : 0.6), view.top + view.height * PHOTO.horizon, seated);
@@ -301,7 +306,7 @@ export class Table {
 
         // Shadows are sharpest on what is in view.
         const { key } = this;
-        const reach = Math.min(0.95, Math.max(0.24, shot.across * SCALE * 0.75));
+        const reach = Math.min(0.95, Math.max(14 * SCALE, shot.across * SCALE * 0.75));
         key.target.position.copy(look);
         key.position.copy(look).add(SUN);
         const box = key.shadow.camera;
