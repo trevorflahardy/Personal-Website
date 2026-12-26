@@ -57,3 +57,13 @@ export const history: { text: string; adds: string[] }[] = [
     { text: 'Leo marries Priya', adds: ['priya'] },
     { text: 'Maya and Sam are added', adds: ['maya', 'sam'] },
 ];
+
+/** What Maya can fill in by herself. */
+export const mayaKnows = ['ada', 'walter', 'ruth', 'joseph', 'martin', 'rosa', 'leo', 'priya', 'maya', 'sam'];
+/** Who she can invite, and the part of the tree each of them brings. */
+export const invites: { id: string; adds: string[]; text: string }[] = [
+    { id: 'theo', adds: ['frank', 'helen', 'susan', 'peter', 'george', 'theo', 'june'], text: 'Theo added his sister June, their parents, their uncle George, and their grandparents Frank and Helen.' },
+    { id: 'clara', adds: ['clara', 'iris'], text: 'Clara added herself and her daughter Iris.' },
+    { id: 'nina', adds: ['nina'], text: 'Nina added herself, next to her brother Leo.' },
+    { id: 'edith', adds: ['edith'], text: 'Edith added herself. She’s Ada and Walter’s other daughter.' },
+];
