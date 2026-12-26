@@ -11,8 +11,8 @@ const toggleThemeIcon = computed(() => {
 </script>
 
 <template>
-	<footer
-		class="w-64 lg:w-96 h-12 backdrop-blur-2xl bg-white/8 dark:bg-white/5 border border-white/10 rounded-full relative -top-4 shadow-xl flex-row items-center justify-start p-3 flex mx-auto">
+	<footer v-glass-pane="{ radius: 24, bevel: 12 }"
+		class="w-64 lg:w-96 h-12 mt-3 shrink-0 backdrop-blur-2xl bg-white/8 dark:bg-white/5 border border-white/10 rounded-full relative shadow-xl flex-row items-center justify-start p-3 flex mx-auto">
 		<!-- Lightswitch for light and dark mode -->
 
 		<button type="button" v-magnetic
@@ -41,4 +41,4 @@ const toggleThemeIcon = computed(() => {
 	opacity: 0;
 	transform: translateY(-30px);
 }
-</style>
+</style>

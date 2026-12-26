@@ -25,7 +25,7 @@ const isFullBleed = computed(() => Boolean(route.meta?.fullBleed));
 	     animation is seen. See src/boot/boot.ts. -->
 	<main v-if="isBooted" class="h-screen w-screen" :class="isFullBleed ? '' : 'grain-overlay theme-scope'">
 		<!-- The default ambient background is hidden when a page takes over. -->
-		<Background v-if="!isFullBleed" class="z-10 absolute" />
+		<Background v-show="!isFullBleed" :active="!isFullBleed" class="z-10 absolute" />
 
 		<!-- Outer shell: default has responsive padding + footer; full-bleed strips
 		     all of it so #main-content can paint edge-to-edge. -->
