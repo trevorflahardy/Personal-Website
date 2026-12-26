@@ -1,80 +1,53 @@
 <script setup lang="ts">
-import BaroHero from './BaroHero.vue';
-import BaroOrigin from './BaroOrigin.vue';
-import BaroDrivers from './BaroDrivers.vue';
-import BaroArch from './BaroArch.vue';
-import BaroLog from './BaroLog.vue';
+import '@fontsource-variable/gabarito';
+import BaroStage from './BaroStage.vue';
+import BaroNotes from './BaroNotes.vue';
 import { useLenis } from '@/composables/useLenis';
 
 useLenis();
 </script>
 
 <template>
-    <article class="baro-page">
-        <BaroHero />
-        <BaroOrigin />
-        <BaroDrivers />
-        <BaroArch />
-        <BaroLog />
+    <article class="baro">
+        <BaroStage />
+        <BaroNotes />
     </article>
 </template>
 
 <style scoped>
-.baro-page {
-    --ink: #f8fafc;
-    --amber: #f59e0b;
-    --amber-glow: rgba(245, 158, 11, 0.65);
-    --copper: #b87333;
-    --graphite: #0b0e10;
-    --graphite-2: #14181c;
+.baro {
+    --ink: #13242c;
+    --paper: #eaf0f0;
+    --yellow: #f4b41f;
+    --blue: #1f5fa8;
 
-    display: block;
-    background: var(--graphite);
+    background: var(--paper);
     color: var(--ink);
-    font-family: "SF Pro Display", "Inter", sans-serif;
-    background-image:
-        linear-gradient(rgba(245, 158, 11, 0.04) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(245, 158, 11, 0.04) 1px, transparent 1px);
-    background-size: 48px 48px;
-    min-height: 100%;
+    font-family: "Gabarito Variable", system-ui, sans-serif;
+    font-size: 1.125rem;
+    line-height: 1.5;
 }
 
-/* The shared .act chrome is applied to every section across the child
-   components. :deep() is required because scoped CSS on .baro-page would
-   otherwise be scoped to elements inside this component, not to those
-   rendered by the Baro-* children. The writing-mode vertical gutter
-   numbering is the thesis-defining pattern — see .claude/skills/page-baro-rs. */
-.baro-page :deep(.act) {
-    position: relative;
-    padding: 6rem clamp(1.5rem, 6vw, 6rem);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+:global(html.dark .baro) {
+    --ink: #e8f0f2;
+    --paper: #14222a;
+    --blue: #8fc3ff;
 }
 
-.baro-page :deep(.act::before) {
-    content: attr(data-act);
-    position: absolute;
-    left: clamp(1rem, 3vw, 3rem);
-    top: 4.2rem;
-    font-family: "SF Mono", ui-monospace, monospace;
-    font-size: 0.68rem;
-    letter-spacing: 0.28em;
-    color: rgba(245, 158, 11, 0.4);
-    writing-mode: vertical-rl;
-    transform: rotate(180deg);
-    text-transform: uppercase;
-    pointer-events: none;
+:where(.baro) :deep(:where(h1, h2)) {
+    margin: 0;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
 }
 
-/* Small section label shared by every act */
-.baro-page :deep(.section-label) {
-    font-family: "SF Mono", ui-monospace, monospace;
-    font-size: 0.7rem;
-    letter-spacing: 0.22em;
-    color: var(--amber);
-    text-transform: uppercase;
-    margin-bottom: 1.5rem;
-    display: inline-block;
-    padding-bottom: 0.35rem;
-    border-bottom: 1px solid rgba(245, 158, 11, 0.35);
+:where(.baro) :deep(:where(h2)) { font-size: clamp(2.25rem, 4.6vw, 4.25rem); }
+
+:where(.baro) :deep(:where(p)) { margin: 0; }
+
+.baro :deep(:focus-visible) {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
 }
 </style>

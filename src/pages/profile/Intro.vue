@@ -115,7 +115,7 @@ onBeforeUnmount(() => {
 				     on a gentle float once mounted. -->
 				<div class="relative shrink-0 float-soft">
 					<div class="hero-halo" aria-hidden="true" />
-					<img src="/ProfilePic.png" alt="Trevor PFP."
+					<img src="/profile-pic.webp" alt="Trevor PFP."
 						class="hero-pic relative object-cover w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 lg:w-36 lg:h-36 2xl:w-40 2xl:h-40 rounded-full ring-2 ring-white/15 shadow-2xl" />
 				</div>
 			</div>

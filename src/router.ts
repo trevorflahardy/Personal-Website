@@ -11,9 +11,11 @@ import { routerLinkName as sliceGuardRouterName } from './pages/slice-guard/info
 import { routerLinkName as regVizRouterName } from './pages/regviz/info';
 import { routerLinkName as ppRouterName } from './pages/pickle-pockets/info';
 
+// `meta.bootImages`: images on the page's first screen. When a visitor lands
+// directly on that page, the boot veil stays up until they are ready.
 const routes = [
     // The main page of the app. Shows my profile.
-    { path: "/", name: profileRouterName, component: () => import('@/pages/profile/Profile.vue') },
+    { path: "/", name: profileRouterName, component: () => import('@/pages/profile/Profile.vue'), meta: { bootImages: ['/profile-pic.webp'] } },
     // NOTE: Maybe make these dynamic in the future?
     { path: "/p/chai", name: chaiRouterName, component: () => import('@/pages/chai/Chai.vue'), meta: { fullBleed: true } },
     { path: "/p/docuflow", name: docuflowRouterName, component: () => import('@/pages/docuflow/Docuflow.vue'), meta: { fullBleed: true } },
@@ -22,7 +24,7 @@ const routes = [
     { path: '/p/baro-rs', name: baroRsRouterName, component: () => import('@/pages/baro-rs/BaroRs.vue'), meta: { projectName: baroRsRouterName, fullBleed: true } },
     { path: '/p/baro-rs/drivers/:driverId', name: 'baro-rs-driver', component: () => import('@/pages/baro-rs/BaroRs.vue'), meta: { projectName: baroRsRouterName, fullBleed: true } },
     { path: '/p/kew', name: kewRouterName, component: () => import('@/pages/kew/Kew.vue'), meta: { fullBleed: true } },
-    { path: '/p/rootline', name: rootlineRouterName, component: () => import('@/pages/rootline/Rootline.vue'), meta: { fullBleed: true } },
+    { path: '/p/rootline', name: rootlineRouterName, component: () => import('@/pages/rootline/Rootline.vue'), meta: { fullBleed: true, bootImages: ['/rootline/hero.png'] } },
     { path: '/p/slice-guard', name: sliceGuardRouterName, component: () => import('@/pages/slice-guard/SliceGuard.vue'), meta: { fullBleed: true } },
     { path: '/p/regviz', name: regVizRouterName, component: () => import('@/pages/regviz/RegViz.vue'), meta: { fullBleed: true } },
     { path: '/p/pickle-pockets', name: ppRouterName, component: () => import('@/pages/pickle-pockets/PicklePockets.vue') },
