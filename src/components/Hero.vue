@@ -110,7 +110,7 @@ const exitFullBleed = () => {
 			</button>
 
 			<!-- Mobile sidebar (hamburger-driven overlay). -->
-			<Sidebar class="xl:hidden absolute h-full" />
+			<Sidebar v-if="!isFullBleed" class="xl:hidden absolute h-full" />
 
 			<!-- Full-bleed "return to site" pill.  Pinned top-left on every
 			     takeover page so the user always has an escape hatch back to
@@ -185,16 +185,15 @@ html:not(.dark) .scroll-progress {
 	letter-spacing: 0.1em;
 	text-transform: uppercase;
 	color: rgba(255, 255, 255, 0.82);
-	background: rgba(15, 17, 21, 0.72);
+	background: rgba(15, 17, 21, 0.86);
 	border: 1px solid rgba(255, 255, 255, 0.14);
 	border-radius: 9999px;
-	backdrop-filter: blur(12px) saturate(1.2);
 	box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
 	cursor: pointer;
 	transition: transform 200ms ease, background 200ms ease, border-color 200ms ease, color 200ms ease;
 }
 .return-pill:hover {
-	background: rgba(15, 17, 21, 0.88);
+	background: rgba(15, 17, 21, 0.96);
 	border-color: rgba(255, 255, 255, 0.28);
 	color: rgba(255, 255, 255, 1);
 	transform: translateX(-2px);
@@ -214,8 +213,11 @@ html:not(.dark) .return-pill {
    world" feel lands; glass pages only nudge (0.97 → 1) to stay subtle. */
 .page-swap__content {
 	min-height: 100%;
-	will-change: transform, opacity, filter;
+	will-change: transform, opacity;
 }
+/* A lasting filter or opacity layer here would redraw the whole page, 3D scene
+   included, through an extra full-size surface on every frame. */
+.page-swap__content--bleed { will-change: transform; }
 
 /* Keyframe-based enter animation — keyed on the :key change so every
    route swap replays. No Vue <transition> wrapper means no stuck leave. */
@@ -223,7 +225,7 @@ html:not(.dark) .return-pill {
 	animation: page-swap-enter-glass 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .page-swap__content--anim.page-swap__content--bleed {
-	animation: page-swap-enter-bleed 580ms cubic-bezier(0.22, 1, 0.36, 1) both;
+	animation: page-swap-enter-bleed 580ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes page-swap-enter-glass {
@@ -231,8 +233,8 @@ html:not(.dark) .return-pill {
 	to   { opacity: 1; transform: scale(1); }
 }
 @keyframes page-swap-enter-bleed {
-	from { opacity: 0; transform: scale(0.88); filter: blur(5px); }
-	to   { opacity: 1; transform: scale(1);    filter: blur(0); }
+	from { opacity: 0; transform: scale(0.88); }
+	to   { opacity: 1; transform: scale(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {

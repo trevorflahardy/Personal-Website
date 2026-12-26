@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { useScene } from '@/composables/useScene';
 import { useTheme } from '@/composables/useTheme';
-import type { BaroScene } from './baro-scene';
 import {
     moods, parts, screens, shakeReaction, wakeReaction,
     type Mood, type PartId, type ScreenId,
@@ -12,8 +12,18 @@ const { isDark } = useTheme();
 const root = useTemplateRef<HTMLElement>('root');
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas');
 const fallback = useTemplateRef<HTMLElement>('fallback');
-const scene = shallowRef<BaroScene | null>(null);
-const failed = ref(false);
+
+const { scene, failed } = useScene(canvas, async (el, reducedMotion) => {
+    const { createBaroScene } = await import('./baro-scene');
+    return createBaroScene(el, {
+        reducedMotion,
+        onHold: () => { peeking.value = !peeking.value; },
+        onTouch: () => {
+            if (peeking.value) peeking.value = false;
+            else if (mood.value === 'dark' && chapter.value === 0) reaction.value = wakeReaction;
+        },
+    });
+});
 
 const mood = ref<Mood>('calm');
 const reaction = ref(moods[0].reaction);
@@ -34,18 +44,14 @@ const shake = () => {
 };
 
 watch(mood, (m) => scene.value?.setMood(m));
-watch([chapter, screenId, peeking, scene], () => {
-    scene.value?.setScreen(chapter.value === 1 || peeking.value ? screenId.value : 'face');
+const shown = computed(() => (chapter.value === 1 || peeking.value ? screenId.value : 'face'));
+watch([chapter, shown, scene], () => {
+    scene.value?.setScreen(shown.value);
     scene.value?.setPart(chapter.value === 2 ? partId.value : null);
 });
 watch(partId, (p) => scene.value?.setPart(p));
 
 let scroller: HTMLElement | null = null;
-let visibility: IntersectionObserver | null = null;
-let inView = true;
-let gone = false;
-
-const run = () => scene.value?.setRunning(inView && !document.hidden);
 
 const onScroll = () => {
     if (!root.value || !scroller) return;
@@ -60,62 +66,41 @@ const onScroll = () => {
     scene.value?.setChapter(t);
 };
 
-onMounted(async () => {
+watch(scene, (s) => {
+    if (!s) return;
+    s.setMood(mood.value);
+    onScroll();
+    s.preloadScreens();
+});
+
+// No WebGL: show the same face, flat.
+watch(failed, async () => {
+    const { createFace } = await import('./baro-face');
+    if (!fallback.value) return;
+    const face = createFace();
+    fallback.value.append(face.canvas);
+    watch(mood, (m) => { face.setMood(m); face.draw(0, 0, 0, true); }, { immediate: true });
+}, { flush: 'post' });
+
+onMounted(() => {
     scroller = document.querySelector('#main-content');
     scroller?.addEventListener('scroll', onScroll, { passive: true });
-    document.addEventListener('visibilitychange', run);
-
-    try {
-        const { createBaroScene } = await import('./baro-scene');
-        if (gone || !canvas.value) return;
-        scene.value = createBaroScene(canvas.value, {
-            reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-            onHold: () => { peeking.value = !peeking.value; },
-            onTouch: () => {
-                if (peeking.value) peeking.value = false;
-                else if (mood.value === 'dark' && chapter.value === 0) reaction.value = wakeReaction;
-            },
-        });
-    } catch (error) {
-        console.warn('Baro 3D scene unavailable, showing the flat face.', error);
-        // No WebGL: show the same face, flat.
-        failed.value = true;
-        const { createFace } = await import('./baro-face');
-        if (gone || !fallback.value) return;
-        const face = createFace();
-        fallback.value.append(face.canvas);
-        const paint = () => { face.setMood(mood.value); face.draw(0, 0, 0, true); };
-        paint();
-        watch(mood, paint);
-        return;
-    }
-
-    scene.value.setMood(mood.value);
-    visibility = new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; run(); });
-    visibility.observe(canvas.value);
-    run();
-    onScroll();
-    scene.value.preloadScreens();
 });
-
-onBeforeUnmount(() => {
-    gone = true;
-    scroller?.removeEventListener('scroll', onScroll);
-    document.removeEventListener('visibilitychange', run);
-    visibility?.disconnect();
-    scene.value?.dispose();
-});
+onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
 </script>
 
 <template>
     <div ref="root" class="journey" :data-mood="mood" :class="{ night: isDark || mood === 'dark' }">
         <div class="stage">
             <canvas v-show="!failed" ref="canvas" class="device" :class="{ ready: scene }" aria-hidden="true" />
-            <div v-if="failed" ref="fallback" class="flat" aria-hidden="true" />
+            <div v-if="failed" class="flat" :class="{ left: chapter === 1 }" aria-hidden="true">
+                <div v-show="shown === 'face'" ref="fallback" />
+                <img v-if="shown !== 'face'" :src="screens.find((s) => s.id === shown)!.src" alt="">
+            </div>
         </div>
 
         <div class="chapters">
-            <section class="chapter">
+            <section class="chapter snap">
                 <div class="copy hero">
                     <h1>Baro</h1>
                     <p class="lead">A small round companion that feels the room around it. I’m building it in Rust, from the circuit board up.</p>
@@ -130,7 +115,7 @@ onBeforeUnmount(() => {
                 </div>
             </section>
 
-            <section class="chapter right">
+            <section class="chapter right snap">
                 <div class="copy">
                     <h2>Hold the face and the numbers appear</h2>
                     <p>The eyes tell you how things are. When you want to know why, press and hold. These are the real screens from the firmware’s simulator.</p>
@@ -141,7 +126,7 @@ onBeforeUnmount(() => {
                 </div>
             </section>
 
-            <section class="chapter">
+            <section class="chapter snap">
                 <div class="copy">
                     <h2>What goes inside</h2>
                     <ul class="parts">
@@ -213,7 +198,9 @@ onBeforeUnmount(() => {
     border-radius: 50%;
     overflow: hidden;
 }
-.flat :deep(canvas) { width: 100%; height: 100%; display: block; }
+@media (min-aspect-ratio: 95/100) { .flat.left { right: auto; left: 12%; } }
+.flat > div { height: 100%; }
+.flat :deep(canvas), .flat img { width: 100%; height: 100%; display: block; }
 
 .chapters { position: relative; pointer-events: none; }
 
@@ -223,15 +210,15 @@ onBeforeUnmount(() => {
     min-height: 100vh;
     min-height: 100dvh;
     padding: 5rem clamp(1.5rem, 7vw, 8rem);
-    margin-bottom: 45vh;
+    margin-bottom: 20vh;
 }
-.chapter:last-child { margin-bottom: 25vh; }
+.chapter:last-child { margin-bottom: 0; }
 .chapter.right { justify-content: flex-end; }
 
 .copy { width: min(27rem, 38vw); pointer-events: auto; }
 .copy > * + * { margin-top: 1.25rem; }
 
-h1 { font-size: clamp(6rem, 15vw, 14rem); line-height: 0.8; letter-spacing: -0.05em; margin-left: -0.05em; }
+h1 { font-weight: 700; font-size: clamp(6rem, 15vw, 14rem); line-height: 0.8; letter-spacing: -0.05em; margin-left: -0.05em; }
 .lead { font-size: clamp(1.25rem, 1.7vw, 1.6rem); line-height: 1.35; }
 .hero > .lead { margin-top: 2.25rem; }
 .hero > .try { margin-top: 2.5rem; }
@@ -244,7 +231,6 @@ h1 { font-size: clamp(6rem, 15vw, 14rem); line-height: 0.8; letter-spacing: -0.0
     padding: 0 1.05rem;
     border-radius: 0.8rem;
     background: var(--chip);
-    font-weight: 600;
     cursor: pointer;
     transition: background-color 160ms ease-out, color 160ms ease-out, transform 120ms ease-out;
 }
@@ -263,13 +249,12 @@ h1 { font-size: clamp(6rem, 15vw, 14rem); line-height: 0.8; letter-spacing: -0.0
     min-height: 2.75rem;
     text-align: left;
     font-size: 1.5rem;
-    font-weight: 600;
     line-height: 1.2;
     opacity: 0.72;
     cursor: pointer;
     transition: opacity 160ms ease-out;
 }
-.parts .on button { opacity: 1; }
+.parts .on button { opacity: 1; font-weight: 500; }
 .detail {
     display: grid;
     grid-template-rows: 0fr;
@@ -281,7 +266,7 @@ h1 { font-size: clamp(6rem, 15vw, 14rem); line-height: 0.8; letter-spacing: -0.0
 .small { font-size: 1rem; }
 
 @media (max-aspect-ratio: 95/100) {
-    .chapter, .chapter.right { align-items: flex-end; justify-content: flex-start; padding: 46vh 1.5rem 3rem; margin-bottom: 30vh; }
+    .chapter, .chapter.right { align-items: flex-end; justify-content: flex-start; padding: 46vh 1.5rem 3rem; margin-bottom: 20vh; }
     .copy { width: 100%; max-width: 36rem; }
     .copy > * + *, .hero > .lead, .hero > .try { margin-top: 0.9rem; }
     h1 { font-size: 4.5rem; }

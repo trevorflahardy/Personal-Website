@@ -27,7 +27,7 @@ const ORIGIN = `http://localhost:${PORT}`;
 
 // CI has no GPU, so 3D that turns itself off on slow machines has to be forced
 // on here. Add the switch for a new 3D feature to this list.
-const QUERY = '?glass=webgl';
+const QUERY = '?glass=webgl&quality=full';
 
 // Pages with a parameter in their path can't be read from the router.
 const EXTRA_ROUTES = ['/not-a-page'];

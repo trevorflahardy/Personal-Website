@@ -107,6 +107,9 @@ export function createFace() {
         ctx.restore();
     };
 
+    let drawn = '';
+
+    /** Returns false when nothing changed, so the caller can skip the upload. */
     const draw = (dt: number, lookX: number, lookY: number, still = false) => {
         time += dt;
         const k = still ? 1 : 1 - Math.exp(-5 * dt);
@@ -129,6 +132,11 @@ export function createFace() {
             if (b >= 0 && b < 1) lid = Math.max(lid, Math.sin(b * Math.PI));
         }
 
+        const moving = now.shiver > 0.02 || now.sweat > 0.05 || lid > 0.9 || time < dizzyUntil;
+        const state = [...Object.values(now), gazeX * 3, gazeY * 3, lid].map((v) => v.toFixed(2)).join();
+        if (!moving && state === drawn) return false;
+        drawn = moving ? '' : state;
+
         ctx.fillStyle = '#000';
         ctx.fillRect(0, 0, FACE_SIZE, FACE_SIZE);
         const dizzy = Math.max(0, dizzyUntil - time);
@@ -148,6 +156,7 @@ export function createFace() {
             ctx.fill();
             ctx.globalAlpha = 1;
         }
+        return true;
     };
 
     return {
