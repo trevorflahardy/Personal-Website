@@ -10,13 +10,12 @@ import {
     Mesh,
     MeshBasicMaterial,
     MeshStandardMaterial,
-    RingGeometry,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clamp01, lerp, ramp } from "./ease";
 
-// The sky over the town. Rain falls round the garage, the sun comes out with a
-// rainbow on the way to the gym, and it is clear and breezy by the court.
+// The sky over the town. Rain falls round the garage, the sun is
+// out by the gym, and birds circle over the court.
 
 interface Cloud {
     mesh: Mesh;
@@ -52,8 +51,6 @@ export class Weather {
     private readonly fluff = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, emissive: 0xffffff });
     private readonly rain: LineSegments<BufferGeometry, LineBasicMaterial>;
     private readonly drops: { x: number; z: number; at: number; speed: number }[] = [];
-    private readonly rainbow = new Group();
-    private readonly bands: MeshBasicMaterial[] = [];
     private readonly birds: { root: Group; wings: [Mesh, Mesh] }[] = [];
     private readonly feather = new MeshBasicMaterial({ color: 0xf4f1ea, side: DoubleSide });
 
@@ -78,15 +75,6 @@ export class Weather {
         this.rain = new LineSegments(geometry, new LineBasicMaterial({ color: 0xdbe9f7, transparent: true, depthWrite: false }));
         this.rain.frustumCulled = false;
         this.group.add(this.rain);
-
-        [0xe8504a, 0xf2953c, 0xf6d64f, 0x62c06a, 0x4f9fe0, 0x8a6fd1].forEach((color, i) => {
-            const material = new MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: DoubleSide });
-            const outer = 7.6 - i * 0.3;
-            this.rainbow.add(new Mesh(new RingGeometry(outer - 0.3, outer, 64, 1, 0, Math.PI), material));
-            this.bands.push(material);
-        });
-        this.rainbow.position.set(3.4, 0, -7.1);
-        this.group.add(this.rainbow);
 
         const wing = new BufferGeometry();
         wing.setAttribute("position", new Float32BufferAttribute([0, 0, 0.22, 0, 0, -0.22, 0.85, 0, -0.12], 3));
@@ -130,11 +118,6 @@ export class Weather {
             this.rain.material.opacity = this.gloom * 0.5;
         }
 
-        const arc = ramp(p, 1.45, 1.8) * (1 - ramp(p, 2.2, 2.5)) * shown;
-        this.rainbow.visible = arc > 0.01;
-        this.rainbow.scale.setScalar(lerp(0.9, 1, arc));
-        for (const band of this.bands) band.opacity = arc * lerp(0.5, 0, night);
-
         this.birds.forEach(({ root, wings }, i) => {
             const a = time * 0.32 + i * 0.16;
             root.position.set(19 + Math.cos(a) * 13, 8.2 + Math.sin(time * 0.7 + i) * 0.4 + i * 0.25, -6 + Math.sin(a) * 4.5);
@@ -150,7 +133,6 @@ export class Weather {
         this.group.traverse((node) => {
             if (node instanceof Mesh || node instanceof LineSegments) node.geometry.dispose();
         });
-        this.bands.forEach((band) => band.dispose());
         this.fluff.dispose();
         this.feather.dispose();
         this.rain.material.dispose();

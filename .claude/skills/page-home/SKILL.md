@@ -25,7 +25,7 @@ The visitor is sitting in the room. As they scroll they stand up and look down o
 | --- | --- |
 | `table.ts` | Camera flight, light, drawing |
 | `town.ts` | Houses, traffic, walkers, street light |
-| `weather.ts` | Clouds, rain, rainbow, birds |
+| `weather.ts` | Clouds, rain, birds (Trev does not want a rainbow) |
 | `world.ts` with `garage.ts`, `gym.ts`, `court.ts` | The three stops |
 | `room.ts` | The room and table in 3D |
 
