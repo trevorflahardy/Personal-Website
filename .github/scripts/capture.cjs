@@ -28,17 +28,16 @@ const SIZES = {
   desktop: { viewport: { width: 1440, height: 900 } },
   phone: {
     viewport: { width: 390, height: 844 },
-    deviceScaleFactor: 2,
     isMobile: true,
     hasTouch: true,
   },
 };
 const THEMES = ['light', 'dark'];
-const MAX_SCREENS = 30;
+const SCROLL_TIME = 8_000;
+const MAX_SCREENS = 12; // longer pages are sampled evenly
 
 const problems = new Map(); // text -> { fatal, routes }
 const gallery = new Map(); // route -> [{ group, label, type, data }]
-const cutShort = new Set();
 
 function readRoutes() {
   const source = fs.readFileSync('src/router.ts', 'utf8');
@@ -93,6 +92,9 @@ const scrollInfo = (page) =>
     sideways: el.scrollWidth - el.clientWidth,
   }));
 
+const scrollTo = (page, top) =>
+  page.locator('#main-content').evaluate((el, y) => el.scrollTo(0, y), top);
+
 async function screenshots(browser, route, size, theme) {
   const { context, page } = await openPage(browser, route, { ...SIZES[size], colorScheme: theme });
   try {
@@ -102,19 +104,14 @@ async function screenshots(browser, route, size, theme) {
       add(route, { group: `${size}, ${theme}`, label, type: 'image/jpeg', data: image });
     };
     await shoot('top');
-    let { view, max, sideways } = await scrollInfo(page);
+    const { view, max, sideways } = await scrollInfo(page);
     if (sideways > 1) report(route, `Content is ${sideways}px wider than the ${size} screen`, false);
-    let top = 0;
-    let count = 1;
-    while (top < max - 1 && count < MAX_SCREENS) {
-      top = Math.min(top + view * 0.9, max);
-      await page.locator('#main-content').evaluate((el, y) => el.scrollTo(0, y), top);
+    const stops = Math.min(MAX_SCREENS - 1, Math.ceil(max / (view * 0.9)));
+    for (let stop = 1; stop <= stops; stop += 1) {
+      await scrollTo(page, (max * stop) / stops);
       await page.waitForTimeout(900);
-      await shoot(`${Math.round((top / max) * 100)}%`);
-      count += 1;
-      ({ max } = await scrollInfo(page)); // pages can grow as sections load
+      await shoot(`${Math.round((stop / stops) * 100)}%`);
     }
-    if (top < max - 1) cutShort.add(`${route} (${size})`);
   } finally {
     await context.close();
   }
@@ -132,12 +129,12 @@ async function recording(browser, route, theme, { intro = false } = {}) {
     await page.locator('#main-content').waitFor({ timeout: 45_000 });
     await page.waitForTimeout(4_000);
     if (!intro) {
-      await page.mouse.move(viewport.width / 2, viewport.height / 2);
       const { max } = await scrollInfo(page);
-      const steps = Math.min(40, Math.ceil(max / 250));
-      for (let i = 0; i < steps; i += 1) {
-        await page.mouse.wheel(0, Math.max(250, max / 40));
-        await page.waitForTimeout(150);
+      const start = Date.now();
+      for (let progress = 0; max > 0 && progress < 1; ) {
+        progress = Math.min(1, (Date.now() - start) / SCROLL_TIME);
+        await scrollTo(page, max * progress);
+        await page.waitForTimeout(16);
       }
       await page.waitForTimeout(1_000);
     }
@@ -149,13 +146,19 @@ async function recording(browser, route, theme, { intro = false } = {}) {
   add(route, { group, label: theme, type: 'video/webm', data });
 }
 
+// Each worker has its own browser, since pages in one browser share a renderer
+// for 3D and would slow each other down.
 async function runAll(jobs, workers) {
   const queue = [...jobs];
   await Promise.all(
     Array.from({ length: workers }, async () => {
+      const browser = await chromium.launch();
       for (let job = queue.shift(); job; job = queue.shift()) {
-        await job.run().catch((error) => report(job.route, `Capture failed: ${error.message}`, true));
+        await job
+          .run(browser)
+          .catch((error) => report(job.route, `Capture failed: ${error.message}`, true));
       }
+      await browser.close();
     }),
   );
 }
@@ -171,7 +174,6 @@ function summary() {
     const where = routes.size === gallery.size ? 'every page' : [...routes].join(', ');
     lines.push(`- ${fatal ? '❌' : '⚠️'} ${escape(text)} (${where})`);
   }
-  if (cutShort.size) lines.push('', `Too long to capture in full: ${[...cutShort].join(', ')}.`);
   return `${lines.join('\n')}\n`;
 }
 
@@ -210,7 +212,6 @@ async function main() {
   const server = spawn('node_modules/.bin/vite', ['preview', '--port', PORT, '--strictPort'], {
     stdio: ['ignore', 'ignore', 'inherit'],
   });
-  const browser = await chromium.launch();
   try {
     for (let tries = 0; ; tries += 1) {
       if (await fetch(ORIGIN).then((r) => r.ok, () => false)) break;
@@ -220,19 +221,18 @@ async function main() {
 
     const stills = routes.flatMap((route) =>
       Object.keys(SIZES).flatMap((size) =>
-        THEMES.map((theme) => ({ route, run: () => screenshots(browser, route, size, theme) })),
+        THEMES.map((theme) => ({ route, run: (browser) => screenshots(browser, route, size, theme) })),
       ),
     );
-    const videos = routes.map((route) => ({ route, run: () => recording(browser, route, 'dark') }));
+    const videos = routes.map((route) => ({ route, run: (browser) => recording(browser, route, 'dark') }));
     if (gallery.has('/')) {
       for (const theme of THEMES) {
-        videos.push({ route: '/', run: () => recording(browser, '/', theme, { intro: true }) });
+        videos.push({ route: '/', run: (browser) => recording(browser, '/', theme, { intro: true }) });
       }
     }
     await runAll(stills, 4);
     await runAll(videos, 2); // fewer at once, so recordings stay smooth
   } finally {
-    await browser.close();
     server.kill();
     fs.rmSync(path.join(OUT, 'raw'), { recursive: true, force: true });
   }
