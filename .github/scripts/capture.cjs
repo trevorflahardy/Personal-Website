@@ -6,14 +6,22 @@
 // Writes visual-preview.html, which holds every image and recording, and summary.md.
 // Exits with 1 when a page throws an error or one of the site's files is missing.
 // Playwright must be resolvable, through NODE_PATH if it isn't installed here.
+//
+// 3D is slow without a GPU, so CI splits the work over several machines. With
+// SHARD=2/4 set, this does the second quarter of the work and writes it to a
+// part file. Then this command joins the parts:
+//
+//   node .github/scripts/capture.cjs --merge <parts folder> <output folder>
 
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require('playwright');
 
-const [outArg = 'visual-preview', ...onlyRoutes] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const PARTS = args[0] === '--merge' ? path.resolve(args[1]) : null;
+const [outArg = 'preview', ...onlyRoutes] = PARTS ? args.slice(2) : args;
 const OUT = path.resolve(outArg);
+const [SHARD, SHARDS] = (process.env.SHARD ?? '1/1').split('/').map(Number);
 const PORT = 4173;
 const ORIGIN = `http://localhost:${PORT}`;
 
@@ -64,6 +72,7 @@ async function openPage(browser, route, options, { intro = false } = {}) {
       localStorage.setItem('sidebar-guide-v1', 'true');
     });
   }
+  context.setDefaultTimeout(90_000);
   const page = await context.newPage();
   page.on('pageerror', (error) => report(route, `Error: ${error.message}`, true));
   page.on('console', (message) => {
@@ -79,7 +88,7 @@ async function openPage(browser, route, options, { intro = false } = {}) {
 }
 
 async function settle(page) {
-  await page.locator('#main-content').waitFor({ timeout: 30_000 });
+  await page.locator('#main-content').waitFor();
   await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(2_500); // entrance animations
@@ -100,8 +109,8 @@ async function screenshots(browser, route, size, theme) {
   try {
     await settle(page);
     const shoot = async (label) => {
-      const image = await page.screenshot({ type: 'jpeg', quality: 72, timeout: 60_000 });
-      add(route, { group: `${size}, ${theme}`, label, type: 'image/jpeg', data: image });
+      const image = await page.screenshot({ type: 'jpeg', quality: 72 });
+      add(route, { group: `${size}, ${theme}`, label, type: 'image/jpeg', data: image.toString('base64') });
     };
     await shoot('top');
     const { view, max, sideways } = await scrollInfo(page);
@@ -126,7 +135,7 @@ async function recording(browser, route, theme, { intro = false } = {}) {
     { intro },
   );
   try {
-    await page.locator('#main-content').waitFor({ timeout: 45_000 });
+    await page.locator('#main-content').waitFor();
     await page.waitForTimeout(4_000);
     if (!intro) {
       const { max } = await scrollInfo(page);
@@ -143,12 +152,13 @@ async function recording(browser, route, theme, { intro = false } = {}) {
   }
   const data = fs.readFileSync(await page.video().path());
   const group = intro ? 'intro' : 'recordings';
-  add(route, { group, label: theme, type: 'video/webm', data });
+  add(route, { group, label: theme, type: 'video/webm', data: data.toString('base64') });
 }
 
 // Each worker has its own browser, since pages in one browser share a renderer
 // for 3D and would slow each other down.
 async function runAll(jobs, workers) {
+  const { chromium } = require('playwright');
   const queue = [...jobs];
   await Promise.all(
     Array.from({ length: workers }, async () => {
@@ -182,7 +192,7 @@ function galleryPage() {
     const groups = Map.groupBy(items, (item) => item.group);
     const rows = [...groups.keys()].sort().map((group) => {
       const cells = groups.get(group).map(({ label, type, data }) => {
-        const src = `data:${type};base64,${data.toString('base64')}`;
+        const src = `data:${type};base64,${data}`;
         const media = type.startsWith('video')
           ? `<video controls loop muted src="${src}"></video>`
           : `<img loading="lazy" alt="${route} ${group} ${label}" src="${src}">`;
@@ -204,10 +214,31 @@ img,video{display:block;width:640px;border-radius:6px}.phone img{width:220px}pre
 </style><nav>${links.join('')}</nav><pre>${escape(summary())}</pre>${sections.join('')}</html>`;
 }
 
-async function main() {
-  fs.mkdirSync(OUT, { recursive: true });
+async function capture() {
   const routes = onlyRoutes.length ? onlyRoutes : readRoutes();
   for (const route of routes) gallery.set(route, []);
+
+  const stills = routes.flatMap((route) =>
+    Object.keys(SIZES).flatMap((size) =>
+      THEMES.map((theme) => ({
+        route,
+        run: (browser) => screenshots(browser, route, size, theme),
+      })),
+    ),
+  );
+  const videos = routes.map((route) => ({
+    route,
+    run: (browser) => recording(browser, route, 'dark'),
+  }));
+  if (gallery.has('/')) {
+    for (const theme of THEMES) {
+      videos.push({
+        route: '/',
+        run: (browser) => recording(browser, '/', theme, { intro: true }),
+      });
+    }
+  }
+  const mine = (jobs) => jobs.filter((_, index) => index % SHARDS === SHARD - 1);
 
   const server = spawn('node_modules/.bin/vite', ['preview', '--port', PORT, '--strictPort'], {
     stdio: ['ignore', 'ignore', 'inherit'],
@@ -218,25 +249,43 @@ async function main() {
       if (tries === 50 || server.exitCode !== null) throw new Error('The preview server did not start');
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
-
-    const stills = routes.flatMap((route) =>
-      Object.keys(SIZES).flatMap((size) =>
-        THEMES.map((theme) => ({ route, run: (browser) => screenshots(browser, route, size, theme) })),
-      ),
-    );
-    const videos = routes.map((route) => ({ route, run: (browser) => recording(browser, route, 'dark') }));
-    if (gallery.has('/')) {
-      for (const theme of THEMES) {
-        videos.push({ route: '/', run: (browser) => recording(browser, '/', theme, { intro: true }) });
-      }
-    }
-    await runAll(stills, 4);
-    await runAll(videos, 2); // fewer at once, so recordings stay smooth
+    await runAll(mine(stills), 2);
+    await runAll(mine(videos), 1); // one at a time, so recordings stay smooth
   } finally {
     server.kill();
     fs.rmSync(path.join(OUT, 'raw'), { recursive: true, force: true });
   }
+}
 
+function writePart() {
+  const part = {
+    gallery: [...gallery],
+    problems: [...problems].map(([text, { fatal, routes }]) => [text, fatal, [...routes]]),
+  };
+  fs.writeFileSync(path.join(OUT, `part-${SHARD}.json`), JSON.stringify(part));
+}
+
+function readParts() {
+  for (const file of fs.readdirSync(PARTS).sort()) {
+    const part = JSON.parse(fs.readFileSync(path.join(PARTS, file), 'utf8'));
+    for (const [route, items] of part.gallery) {
+      gallery.set(route, [...(gallery.get(route) ?? []), ...items]);
+    }
+    for (const [text, fatal, routes] of part.problems) {
+      for (const route of routes) report(route, text, fatal);
+    }
+  }
+}
+
+async function main() {
+  fs.mkdirSync(OUT, { recursive: true });
+  if (PARTS) readParts();
+  else await capture();
+
+  if (SHARDS > 1) {
+    writePart();
+    return; // the merge reports the problems
+  }
   fs.writeFileSync(path.join(OUT, 'visual-preview.html'), galleryPage());
   fs.writeFileSync(path.join(OUT, 'summary.md'), summary());
   console.log(summary());
