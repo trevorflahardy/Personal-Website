@@ -11,6 +11,7 @@
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
+    "@fontsource-variable/brygada-1918": "^6.0.0",
     "@fontsource-variable/gabarito": "^6.0.0",
     "@vueuse/motion": "^3.0.3",
     "axios": "^1.13.2",

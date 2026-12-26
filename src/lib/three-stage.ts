@@ -5,6 +5,8 @@ export interface StageOptions {
     reducedMotion: boolean;
     fov?: number;
     distance?: number;
+    /** The scene asks for shadow redraws itself, instead of every other frame. */
+    ownShadows?: boolean;
     /** Moves everything for this frame. `still` means jump straight to the end state. */
     update: (dt: number, still: boolean) => void;
 }
@@ -38,6 +40,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.shadowMap.enabled = true;
+    renderer.shadowMap.autoUpdate = false;
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(options.fov ?? 26, 1, 0.1, 60);
@@ -48,11 +51,14 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions) {
     let queued = 0;
     let last = 0;
     let quality = 1;
+    let count = 0;
     let samples: number[] = [];
     let giveUp = () => {};
     const governed = !reducedMotion && !pinned();
 
     const frame = (dt: number) => {
+        // Soft shadows at half the frame rate look the same and cost half as much.
+        if (!options.ownShadows && (reducedMotion || count++ % 2 === 0)) renderer.shadowMap.needsUpdate = true;
         update(dt, reducedMotion);
         renderer.render(scene, camera);
     };

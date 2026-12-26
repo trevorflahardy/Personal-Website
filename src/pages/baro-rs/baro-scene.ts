@@ -84,7 +84,7 @@ const domeGeometry = (radius: number, height: number) => {
 
 export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
     const { reducedMotion } = options;
-    const view = createStage(canvas, { reducedMotion, fov: FOV, distance: DISTANCE, update });
+    const view = createStage(canvas, { reducedMotion, ownShadows: true, fov: FOV, distance: DISTANCE, update });
     const { renderer, scene, camera, invalidate } = view;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
@@ -101,8 +101,6 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
     key.shadow.mapSize.set(1024, 1024);
     key.shadow.radius = 4;
     key.shadow.normalBias = 0.025;
-    // Redrawn only when the device turns or opens. See moveShadow().
-    renderer.shadowMap.autoUpdate = false;
     const rim = new THREE.DirectionalLight('#ffffff', 1.3);
     rim.position.set(4, 2, -4);
     const bounce = new THREE.HemisphereLight('#c4dbe2', '#e6ddc8', 0.7);
