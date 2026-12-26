@@ -133,7 +133,7 @@ export class Weather {
         const arc = ramp(p, 1.45, 1.8) * (1 - ramp(p, 2.2, 2.5)) * shown;
         this.rainbow.visible = arc > 0.01;
         this.rainbow.scale.setScalar(lerp(0.9, 1, arc));
-        for (const band of this.bands) band.opacity = arc * lerp(0.5, 0.14, night);
+        for (const band of this.bands) band.opacity = arc * lerp(0.5, 0, night);
 
         this.birds.forEach(({ root, wings }, i) => {
             const a = time * 0.32 + i * 0.16;

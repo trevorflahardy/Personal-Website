@@ -178,9 +178,10 @@ export class Table {
             this.started = true;
             this.load();
         }
-        this.yaw = this.still ? table.yaw : approach(this.yaw, table.yaw, 8, dt);
+        // The town follows the hand, so the camera swings the other way.
+        this.yaw = this.still ? -table.yaw : approach(this.yaw, -table.yaw, 8, dt);
 
-        const settling = Math.abs(target - p) > 0.0004 || Math.abs(table.yaw - this.yaw) > 0.001;
+        const settling = Math.abs(target - p) > 0.0004 || Math.abs(table.yaw + this.yaw) > 0.001;
         if (this.mix <= 0) return settling;
 
         // The town waits until it has loaded, then grows as the visitor stands.
