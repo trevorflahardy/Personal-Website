@@ -1,59 +1,25 @@
 <script setup lang="ts">
-import ServerRail from './ServerRail.vue';
-import ChannelRail from './ChannelRail.vue';
-import ChatMain from './ChatMain.vue';
-import MemberRail from './MemberRail.vue';
+import BotNotes from '@/components/discord/BotNotes.vue';
+import DiscordMock from '@/components/discord/DiscordMock.vue';
+import { botServers } from '@/components/discord/servers';
+import { chai } from './chai-bot';
+import { icon } from './info';
+import { useLenis } from '@/composables/useLenis';
+
+useLenis();
 </script>
 
 <template>
-    <div class="chai-world">
-        <div class="discord-shell">
-            <ServerRail />
-            <ChannelRail />
-            <ChatMain />
-            <MemberRail />
-        </div>
-    </div>
+    <article>
+        <DiscordMock :bot="chai" :servers="botServers" />
+        <BotNotes channel="why-i-built-it" title="Chai is how I learned to code" :icon="icon">
+            <p>I started by poking at Epic Games’ APIs to see what I could find. Then I noticed that nobody had made the bot I wanted, so I made it. I had to learn to code to do it.</p>
+            <p>I’ve kept it going ever since. It’s been there from the beginning, and that’s why it means so much to me.</p>
+            <p>The locker is the biggest job it does. A real one can hold two thousand items, and Discord has no good way to show that, so Chai draws all of them into one picture. The bot is written in Python. The drawing got big enough that I wrote a second service for it in Rust, which picks a grid that fits Discord and loads the art on several threads.</p>
+            <template #links>
+                <a class="add" href="https://discord.com/oauth2/authorize?client_id=728115804826239017" target="_blank" rel="noopener">Add Chai to your server</a>
+                <a href="https://github.com/users/trevorflahardy/projects/11" target="_blank" rel="noopener">See what I’m planning next</a>
+            </template>
+        </BotNotes>
+    </article>
 </template>
-
-<style scoped>
-.chai-world {
-    --bg-darkest: #1e1f22;
-    --bg-dark: #2b2d31;
-    --bg-mid: #313338;
-    --bg-hover: #35373c;
-    --bg-active: #404249;
-    --text: #dbdee1;
-    --text-mute: #949ba4;
-    --text-faint: #80848e;
-    --accent: #997DFF;
-    --accent-2: #5fb3ff;
-    --border: #232428;
-    --link: #00a8fc;
-
-    position: relative;
-    min-height: 100%;
-    width: 100%;
-    background: var(--bg-darkest);
-    color: var(--text);
-    font-family: "gg sans", "Inter", "Segoe UI", sans-serif;
-    isolation: isolate;
-    overflow: hidden;
-    color-scheme: dark;
-}
-
-.discord-shell {
-    display: grid;
-    grid-template-columns: 72px 240px 1fr 260px;
-    height: 100vh;
-    min-height: 600px;
-}
-
-@media (max-width: 1100px) {
-    .discord-shell { grid-template-columns: 72px 220px 1fr; }
-}
-
-@media (max-width: 720px) {
-    .discord-shell { grid-template-columns: 200px 1fr; }
-}
-</style>

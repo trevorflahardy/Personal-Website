@@ -5,8 +5,10 @@
     "": {
       "name": "personal-website",
       "dependencies": {
+        "@fontsource-variable/archivo": "^6.0.0",
         "@fontsource-variable/brygada-1918": "^6.0.0",
         "@fontsource-variable/gabarito": "^6.0.0",
+        "@fontsource-variable/noto-sans": "^6.0.0",
         "@vueuse/motion": "^3.0.3",
         "axios": "^1.13.2",
         "gsap": "^3.15.0",
@@ -187,9 +189,13 @@
 
     "@eslint/plugin-kit": ["@eslint/plugin-kit@0.4.1", "", { "dependencies": { "@eslint/core": "^0.17.0", "levn": "^0.4.1" } }, "sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA=="],
 
+    "@fontsource-variable/archivo": ["@fontsource-variable/archivo@6.0.0", "", {}, "sha512-dWLt400bTsv722kvSHbtY82TljY6zreUEJijKQtJfbrR3hv9jO/xknO0wrYQegcWAe0Ymf3HGjjJ6cuAb01QyA=="],
+
     "@fontsource-variable/brygada-1918": ["@fontsource-variable/brygada-1918@6.0.0", "", {}, "sha512-EhHtjXHDlMMQrpzCdnlcIh40tn+5IHzY/N6SHOsCBPPwUtVJF1XLdm+twfiVgbocc8JxVF4iogBgGQpM4hkv/g=="],
 
     "@fontsource-variable/gabarito": ["@fontsource-variable/gabarito@6.0.0", "", {}, "sha512-IN/BAAkPkBMyVUvlE+abc/rVHFctQQgOViJtjvDubX369nPmrybDFkXvW9r64W+aVgm+E8Xwr6l3HLo9U6+auA=="],
+
+    "@fontsource-variable/noto-sans": ["@fontsource-variable/noto-sans@6.0.0", "", {}, "sha512-fww9BuRXNVZvC0clVIkEo4wNAAuE0evMGOzm8/ZgETjBh0a1GUHLfImlFGvUlopL+6Fu6hGCr2i4dctNTB68DA=="],
 
     "@hapi/hoek": ["@hapi/hoek@9.3.0", "", {}, "sha512-/c6rf4UJlmHlC9b5BaNvzAcFv7HZ2QHaV0D4/HNlBdvFnvQq8RI4kYdhyPCl7Xj+oWvTWQ8ujhqS53LIgAe6KQ=="],
 

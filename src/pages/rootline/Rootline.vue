@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import '@fontsource-variable/brygada-1918';
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useLenis } from '@/composables/useLenis';
 import { useScene } from '@/composables/useScene';
 import { useTheme } from '@/composables/useTheme';
 import FlatTree from './FlatTree.vue';
-import { byId, history, people } from './family';
+import { byId, history, invites, mayaKnows, people } from './family';
 import { findPath, relationship } from './relationship';
 
 useLenis();
 const { isDark } = useTheme();
 
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas');
-const past = useTemplateRef<HTMLElement>('past');
+const journey = useTemplateRef<HTMLElement>('journey');
 const tags = new Map<string, HTMLElement>();
 
 // The scene says where everyone is; the buttons follow without re-rendering.
@@ -49,23 +49,36 @@ const pick = (id: string) => {
 };
 const swap = () => { if (to.value) [from.value, to.value] = [to.value, from.value]; };
 
-// ── History ─────────────────────────────────────────────────────────────────
-const step = ref(history.length);
-const chapter = ref(0);
+// ── The story, one chapter at a time ────────────────────────────────────────
+type Chapter = 'what' | 'alone' | 'invite' | 'related' | 'past';
+const order: Chapter[] = ['what', 'alone', 'invite', 'related', 'past'];
+const chapter = ref<Chapter>('what');
 const everyone = new Set(people.map((p) => p.id));
-const members = shallowRef(everyone);
-watch([step, chapter], () => {
-    members.value = chapter.value === 1 ? new Set(history.slice(0, step.value).flatMap((h) => h.adds)) : everyone;
+
+const joined = ref<string[]>([]);
+const invite = (id: string) => { if (!joined.value.includes(id)) joined.value.push(id); };
+const latest = computed(() => invites.find((i) => i.id === joined.value[joined.value.length - 1]));
+
+const step = ref(history.length);
+const members = computed(() => {
+    if (chapter.value === 'alone') return new Set(mayaKnows);
+    if (chapter.value === 'invite') return new Set([...mayaKnows, ...invites.filter((i) => joined.value.includes(i.id)).flatMap((i) => i.adds)]);
+    if (chapter.value === 'past') return new Set(history.slice(0, step.value).flatMap((h) => h.adds));
+    return everyone;
 });
+const asking = computed(() => chapter.value === 'related');
 
 watch([from, to, scene], () => scene.value?.setPath(from.value, link.value ? to.value : null));
 watch([members, scene], () => scene.value?.setMembers(members.value));
-watch([chapter, scene], () => scene.value?.showThread(chapter.value === 0));
+watch([asking, scene], () => scene.value?.showThread(asking.value));
 watch([isDark, scene], () => scene.value?.setNight(isDark.value));
 
 let scroller: HTMLElement | null = null;
 const onScroll = () => {
-    if (past.value && scroller) chapter.value = past.value.getBoundingClientRect().top < scroller.clientHeight * 0.45 ? 1 : 0;
+    if (!journey.value || !scroller) return;
+    const line = scroller.clientHeight * 0.5;
+    const tops = [...journey.value.querySelectorAll('.chapter')].map((c) => c.getBoundingClientRect().top);
+    chapter.value = order[Math.max(0, tops.filter((t) => t < line).length - 1)];
 };
 onMounted(() => {
     scroller = document.querySelector('#main-content');
@@ -77,24 +90,46 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
 
 <template>
     <article class="rootline">
-        <div class="journey">
+        <div ref="journey" class="journey">
             <div class="stage">
                 <canvas v-show="!failed" ref="canvas" :class="{ ready: scene }" aria-hidden="true" />
-                <FlatTree v-if="failed" :from="from" :to="link ? to : null" :members="members" :thread="chapter === 0" @place="place" />
-                <div class="people" role="group" aria-label="People in the tree" :class="{ quiet: chapter === 1 }">
+                <FlatTree v-if="failed" :from="from" :to="link ? to : null" :members="members" :thread="asking" @place="place" />
+                <div class="people" role="group" aria-label="People in the tree" :class="{ quiet: !asking }">
                     <button
                         v-for="p in people" :key="p.id" :ref="(el) => { if (el) tags.set(p.id, el as HTMLElement); }"
-                        type="button" :aria-label="p.name" :aria-pressed="from === p.id || to === p.id" :class="{ path: onPath.has(p.id) }" :disabled="chapter === 1" @click="pick(p.id)"
+                        type="button" :aria-label="p.name" :aria-pressed="asking && (from === p.id || to === p.id)" :class="{ path: asking && onPath.has(p.id), fresh: chapter === 'invite' && latest?.adds.includes(p.id), partner: p.partnerOf, partnered: people.some((q) => q.partnerOf === p.id) }" :disabled="!asking" @click="pick(p.id)"
                     ><span>{{ p.name }}</span></button>
                 </div>
             </div>
 
             <div class="chapters">
-                <section class="chapter first">
-                    <header>
-                        <h1>Rootline</h1>
-                        <p>A family tree the whole family builds together. Pick two people and it tells you how they’re related.</p>
-                    </header>
+                <section class="chapter what">
+                    <h1>Rootline</h1>
+                    <p class="big">A website where a whole family builds its family tree together, each person adding the part they know.</p>
+                    <p class="why">I built it because there are too many of us. My family is so big that I kept losing track of who was who, so I wanted something I could send to relatives and then actually see how everyone fits.</p>
+                </section>
+
+                <section class="chapter">
+                    <h2>On your own, you run out of family fast</h2>
+                    <p>This is Maya. She can name her own line, back to Ada and Walter. She knows there are cousins on the other side, but not who they are or how they fit. That part of the tree stays bare.</p>
+                </section>
+
+                <section class="chapter">
+                    <h2>So Maya sends a link</h2>
+                    <div>
+                        <p>Whoever opens it joins the same tree and fills in their own side. They can’t change anyone else’s.</p>
+                        <div class="invites">
+                            <button v-for="i in invites" :key="i.id" type="button" :disabled="joined.includes(i.id)" @click="invite(i.id)">{{ joined.includes(i.id) ? `${name(i.id)} joined` : `Invite ${name(i.id)}` }}</button>
+                        </div>
+                        <p class="news" aria-live="polite">{{ latest?.text ?? 'Nobody has joined yet.' }}</p>
+                    </div>
+                </section>
+
+                <section class="chapter related">
+                    <div>
+                        <h2>Now it can answer the question every reunion starts with</h2>
+                        <p>How are we related? Pick any two people, here or in the tree.</p>
+                    </div>
                     <div class="answer">
                         <p class="sentence" aria-live="polite">
                             <select v-model="from" aria-label="First person"><option v-for="p in people" :key="p.id" :value="p.id" :disabled="p.id === to">{{ p.name }}</option></select>
@@ -106,10 +141,10 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
                     </div>
                 </section>
 
-                <section ref="past" class="chapter second">
+                <section class="chapter past">
                     <div>
-                        <h2>Take the tree back in time</h2>
-                        <p>Rootline keeps every change. The person who owns the tree can save a snapshot, look through the history and roll back to it.</p>
+                        <h2>And when someone gets it wrong, you go back</h2>
+                        <p>You can still get your own side wrong. I would. Rootline logs every change, and the tree’s owner can restore an earlier version.</p>
                     </div>
                     <div class="time">
                         <label for="rootline-step">{{ history[step - 1].text }}</label>
@@ -121,20 +156,23 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
         </div>
 
         <section class="app">
+            <h2>I made the paper tree for this page. Here’s the app itself.</h2>
             <figure>
-                <img src="/rootline/tree-view.webp" width="1480" height="747" loading="lazy" alt="Rootline’s tree view in dark mode, with 15 people from a demo family joined by lines">
-                <figcaption>The app itself, with its demo family. The family further up is one I made up for this page.</figcaption>
+                <img src="/rootline/tree-view.webp" width="1600" height="820" loading="lazy" alt="Rootline’s tree view in dark mode, with part of a demo family joined by lines">
+                <figcaption>A corner of the app’s demo tree. Each card is a person. I made this family up, and Maya’s too. Mine wouldn’t fit.</figcaption>
             </figure>
             <div class="text">
                 <div>
-                    <h2>Everyone looks after their own branch</h2>
-                    <p>You invite relatives with a link or a code. They can add their own descendants, but they can’t change anyone else’s part of the tree. Some people can be set to only look.</p>
-                    <p>While you’re both in the tree you see each other’s cursors, and changes show up as they happen.</p>
+                    <h3>Working on it together</h3>
+                    <p>When two people have the tree open, they see each other’s cursors, and new relatives appear as they’re added. Some people can be invited just to look.</p>
                 </div>
                 <div>
-                    <h2>You can take it with you</h2>
-                    <p>Trees come in and go out as GEDCOM, the file format most genealogy sites use. You can also save one as an image or a PDF to print. Each person can have a profile photo and a gallery.</p>
-                    <p>I built it in a week in March 2026 with Next.js, React and Supabase. The tree is drawn with React Flow.</p>
+                    <h3>Bringing a tree you already have</h3>
+                    <p>Rootline reads and writes GEDCOM, the format sites like Ancestry and MyHeritage use. You can also save the tree as an image or a PDF to print.</p>
+                </div>
+                <div>
+                    <h3>How I built it</h3>
+                    <p>I built it in one week in March 2026, with Next.js, React and Supabase. Pick two people in the app and it traces the path between them, the same way you did here. <a href="https://github.com/trevorflahardy/Rootline" target="_blank" rel="noopener">The code is on GitHub.</a></p>
                 </div>
             </div>
         </section>
@@ -173,6 +211,8 @@ h2 { font-size: clamp(2rem, 3.2vw, 3rem); }
 .journey { display: grid; }
 .stage, .chapters { grid-area: 1 / 1; min-width: 0; }
 .stage { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; background: var(--sky); }
+/* Keeps the text off the roots and the paler hill. */
+.stage::after { content: ""; position: absolute; inset: 62% 0 0; background: linear-gradient(transparent, var(--hill) 38%); pointer-events: none; }
 canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; opacity: 0; transition: opacity 500ms ease; }
 canvas.ready { opacity: 1; }
 
@@ -214,20 +254,31 @@ canvas.ready { opacity: 1; }
 .chapters { position: relative; pointer-events: none; }
 .chapter {
     display: grid;
-    grid-template-columns: minmax(15rem, 0.8fr) 2fr;
+    grid-template-columns: minmax(15rem, 1fr) 1.5fr;
     gap: 5vw;
     align-content: end;
-    align-items: end;
+    align-items: start;
     height: 100vh;
     height: 100dvh;
-    padding: 0 4vw 2.2rem;
+    margin-bottom: 45vh;
+    padding: 0 4vw 2.6rem;
     color: var(--on-hill);
 }
+.chapter:last-child { margin-bottom: 0; }
 .chapter > * { pointer-events: auto; }
-.first { margin-bottom: 25vh; }
-header p { margin-top: 0.7rem; max-width: 25rem; font-size: 1.1rem; line-height: 1.35; }
+.chapter > p, .chapter > div > p { max-width: 36rem; }
+.chapter h2 + p { margin-top: 0.8rem; }
+.what { grid-template-columns: auto 1fr; align-items: end; row-gap: 1.1rem; }
+.big { font-size: clamp(1.5rem, 2.5vw, 2.4rem); line-height: 1.22; letter-spacing: -0.01em; text-wrap: balance; }
+.chapter > .big { max-width: 31em; }
+.what > .why { grid-column: 2; }
 
-.sentence { font-size: clamp(2rem, 4.1vw, 4.2rem); line-height: 1.12; letter-spacing: -0.02em; text-wrap: balance; }
+.invites { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.1rem 0 0.9rem; }
+.invites button { min-height: 2.75rem; padding: 0 1.1rem 0.1rem; border-radius: 0.5rem; background: var(--tag); color: #2f1d33; font-weight: 500; cursor: pointer; transition: opacity 200ms ease; }
+.invites button:disabled { opacity: 0.6; cursor: default; }
+.news { min-height: 3em; }
+
+.sentence { font-size: clamp(2rem, 3.6vw, 3.7rem); line-height: 1.12; letter-spacing: -0.02em; text-wrap: balance; }
 .whose { white-space: nowrap; }
 .sentence strong { font-weight: 600; }
 .sentence select {
@@ -249,30 +300,35 @@ header p { margin-top: 0.7rem; max-width: 25rem; font-size: 1.1rem; line-height:
 .between { margin-top: 0.8rem; min-height: 1.5em; }
 .between button { min-height: 2rem; margin-left: 0.35rem; font-weight: 500; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 
-.second { grid-template-columns: 1fr 1.3fr; }
-.second h2 + p { margin-top: 0.8rem; max-width: 32rem; }
 .time label { display: block; font-size: clamp(1.4rem, 2.2vw, 2.1rem); font-weight: 500; line-height: 1.15; }
 .time input { display: block; width: 100%; height: 2.75rem; margin: 0.6rem 0; accent-color: #ff6f83; cursor: pointer; }
 
+.app > h2 { max-width: 76rem; margin: 0 auto 2.2rem; }
+h3 { margin: 0; font-size: 1.45rem; font-weight: 500; line-height: 1.15; }
+.text a { text-decoration: underline; text-underline-offset: 0.2em; }
 .app { position: relative; padding: clamp(4rem, 12vh, 8rem) 4vw; }
 figure { max-width: 76rem; margin-inline: auto; }
 img { display: block; width: 100%; height: auto; border-radius: 0.6rem; box-shadow: 0 1.5rem 3rem -1rem rgb(47 29 51 / 0.45); }
 figcaption { margin-top: 0.9rem; font-size: 1.05rem; }
-.text { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem 6vw; max-width: 76rem; margin: clamp(3.5rem, 9vh, 6rem) auto 0; }
-.text p { margin-top: 1rem; }
+.text { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3rem 4vw; max-width: 76rem; margin: clamp(3.5rem, 9vh, 6rem) auto 0; }
+.text p { margin-top: 0.7rem; }
 
 @media (max-aspect-ratio: 95/100) {
     .rootline { font-size: 1.12rem; }
-    .chapter { grid-template-columns: 1fr; gap: 1rem; padding: 0 1.25rem 1.5rem; }
-    .first { grid-template-rows: 1fr auto; align-content: stretch; }
-    header { align-self: start; padding-top: 4.1rem; color: var(--ink); pointer-events: none; }
-    header p { display: none; }
-    h1 { font-size: 3.1rem; }
-    .sentence { font-size: 2.35rem; }
+    .chapter { grid-template-columns: 1fr; gap: 0.7rem; padding: 0 1.25rem 1.4rem; }
+    h1 { font-size: 3.4rem; }
+    .big { font-size: 1.45rem; }
+    .what > .why { grid-column: 1; }
+    .sentence { font-size: 2rem; }
+    .related h2 { font-size: 1.5rem; }
+    .invites { gap: 0.45rem; margin: 0.7rem 0 0.6rem; }
+    .stage::after { inset: 56% 0 0; }
+    .chapter > * { animation-timeline: view(block 52% 0px); }
     .people span { padding: 0 0.3rem; font-size: 0.72rem; top: calc(100% - 0.2rem); }
+    .people .fresh.partner span { margin-left: 0.6rem; }
+    .people .fresh.partnered span { margin-left: -0.6rem; }
     .people button::before { content: ""; position: absolute; inset: -0.35rem; border-radius: 50%; }
-    .people.quiet span, .people button:not(.path) span { display: none; }
-    .second { gap: 0.6rem; }
+    .people.quiet button:not(.fresh) span, .people button:not(.path, .fresh) span { display: none; }
     h2 { font-size: 1.8rem; }
     .text { grid-template-columns: 1fr; }
 }
@@ -280,7 +336,7 @@ figcaption { margin-top: 0.9rem; font-size: 1.05rem; }
 
 /* Text fades as it scrolls up over the scene. */
 @supports (animation-timeline: view()) {
-    .answer { animation: clear-stage linear both; animation-timeline: view(block 62% 0px); animation-range: exit 0% exit 80%; }
-    @media (min-aspect-ratio: 95/100) { header { animation: clear-stage linear both; animation-timeline: view(block 62% 0px); animation-range: exit 0% exit 80%; } }
+    .chapter > * { animation: clear-stage linear both; animation-timeline: view(block 62% 0px); animation-range: exit 0% exit 80%; }
+    .what > * { animation-timeline: view(block 54% 0px); }
 }
 </style>
