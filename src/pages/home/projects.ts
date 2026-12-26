@@ -16,8 +16,11 @@ export const projects = [
     { name: "Slice Guard", to: sliceGuard, blurb: "Runs a 3D-printing lab’s requests" },
     { name: "Kew", to: kew, blurb: "Local AI agents in one Rust binary" },
     { name: "RegViz", to: regViz, blurb: "Shows what a regex really does" },
-    { name: "Chai", to: chai, blurb: "A Discord bot that draws your Fortnite locker" },
-    { name: "Fury", to: fury, blurb: "Moderation and teams for a school’s gaming club" },
     { name: "Study Hub", to: studyHub, blurb: "Ask your notes questions, all in the browser" },
     { name: "Docuflow", to: docuflow, blurb: "Docs in Markdown with live React components" },
+];
+
+export const bots = [
+    { name: "Chai", to: chai, blurb: "A Discord bot that draws your Fortnite locker" },
+    { name: "Fury", to: fury, blurb: "Moderation and teams for a school’s gaming club" },
 ];
