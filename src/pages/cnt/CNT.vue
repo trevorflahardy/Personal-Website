@@ -17,7 +17,7 @@ useLenis();
             <header>
                 <p class="when">Secure Coding, spring 2026</p>
                 <h1>Study Hub</h1>
-                <p class="pitch">I typed up my notes for this class all semester. Then I built a site that can answer questions about them and quiz me on them. Two of the lessons are on the board. Pick up the chalk.</p>
+                <p class="pitch">I typed up my notes for this class all semester. Then I built a site that can answer questions about them and quiz me on them. For this page I put two of the lessons on the board, so pick up the chalk. <a href="https://trevorflahardy.github.io/cnt_4419_class_notes/" target="_blank" rel="noopener">Or go straight to the site.</a></p>
             </header>
             <OverflowLesson />
             <div class="ledge" aria-hidden="true" />
@@ -68,7 +68,8 @@ useLenis();
 header { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 clamp(2rem, 6vw, 6rem); align-items: end; }
 .when { grid-column: 1 / -1; color: var(--blue); }
 h1 { font-size: clamp(5rem, 11vw, 10.5rem); font-weight: 700; line-height: 0.82; letter-spacing: -0.02em; }
-.pitch { max-width: 25em; }
+.pitch { max-width: 27em; }
+.pitch a { color: var(--yellow); text-decoration: underline; text-underline-offset: 0.15em; }
 header, .board :deep(.chalk) { mask: url("/study-hub/grain.webp") 0 0 / 350px; }
 
 :where(.study) :deep(:where(h1, h2, h3, p, figure, ol)) { margin: 0; }

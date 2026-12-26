@@ -43,7 +43,9 @@ header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.
 header .hand { display: inline-block; min-width: 7rem; border-bottom: 1px solid; color: #27408b; line-height: 0.9; }
 h2 { margin-top: 2.2rem; font-size: 2.4rem; font-weight: 600; line-height: 1.1; }
 .grade { position: absolute; top: 9rem; right: 9%; display: grid; place-items: center; width: 7.5rem; height: 6rem; border: 4px solid #c0281f; border-radius: 52% 48% 55% 45% / 48% 55% 45% 52%; color: #c0281f; font-size: 3.4rem; font-weight: 700; rotate: -9deg; }
-ol { display: grid; gap: 1.9rem; margin: 2.2rem 0 0; padding-left: 1.6rem; list-style: decimal; }
+ol { display: grid; gap: 1.9rem; margin: 2.2rem 0 0; padding: 0; list-style: none; counter-reset: q; }
+li { padding-left: 1.7rem; counter-increment: q; }
+legend::before { content: counter(q) "."; float: left; margin-left: -1.7rem; }
 fieldset { margin: 0; padding: 0; border: 0; }
 legend { padding: 0; margin-bottom: 0.5rem; text-wrap: pretty; }
 label { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; cursor: pointer; }
@@ -57,6 +59,6 @@ input:focus-visible + .bubble { outline: 3px solid #a3271f; outline-offset: 3px;
 .note { margin-top: 0.4rem; color: #b3231b; }
 button { min-height: 3rem; margin-top: 2.2rem; padding: 0 1.5rem; border: 1px solid #1b1b1a; background: #1b1b1a; color: #fff; font-size: 1.15rem; cursor: pointer; }
 button:disabled { background: none; color: #55534e; border-color: #8d8a83; cursor: default; }
-@media (max-width: 48rem) { .grade { top: auto; bottom: 1.5rem; right: 1.25rem; width: 6rem; height: 4.8rem; font-size: 2.6rem; } ol { padding-left: 1.2rem; } }
+@media (max-width: 48rem) { .grade { top: auto; bottom: 1.5rem; right: 1.25rem; width: 6rem; height: 4.8rem; font-size: 2.6rem; } }
 @media (prefers-reduced-motion: reduce) { .bubble { transition: none; } }
 </style>

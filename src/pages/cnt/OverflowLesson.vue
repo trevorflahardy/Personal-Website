@@ -37,7 +37,7 @@ watch([text, guard], () => {
     <section class="lesson" aria-labelledby="overflow">
         <div class="why chalk">
             <h2 id="overflow">Lesson 1. Overflow this buffer</h2>
-            <p>This function saves 8 bytes for a name and never checks how long the name is.</p>
+            <p>This function saves 8 bytes for a name and never checks how long the name is. Right after it sits the return address, which tells the program where to go next. Write over that, and you choose where it goes.</p>
             <pre tabindex="0" aria-label="C code"><code>void greet(char *input) {
   char name[8];
   strcpy(name, input);

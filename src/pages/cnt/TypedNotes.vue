@@ -10,7 +10,7 @@ const flipped = ref(false);
         <!-- The red bookmark from the cover of the real notes. -->
         <span class="bookmark" aria-hidden="true" />
         <h2>What’s on the real site</h2>
-        <p class="lead">The board and the quiz are things I made for this page. The Study Hub itself is a website anyone in the class can open, built around my typed notes.</p>
+        <p class="lead">The board and the quiz are just for this page. The Study Hub itself is a website anyone in the class can open, built around my typed notes.</p>
         <p class="links">
             <a href="https://trevorflahardy.github.io/cnt_4419_class_notes/" target="_blank" rel="noopener">Open the Study Hub</a>
             <a href="https://github.com/trevorflahardy/cnt_4419_class_notes" target="_blank" rel="noopener">Read the source</a>
