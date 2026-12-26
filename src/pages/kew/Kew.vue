@@ -119,9 +119,9 @@ const plan = computed(() => {
         </section>
 
         <section class="why">
-            <h2>How far does a small model get?</h2>
+            <h2>I also wanted to see how far a small model gets</h2>
             <div>
-                <p>That’s the other reason I built it. A model small enough for my computer isn’t as smart as Claude. I wanted to try it with something smarter planning the work and checking it.</p>
+                <p>A model small enough for my computer isn’t as smart as Claude. So I tried it with something smarter planning the work and checking it.</p>
                 <p>Up to four helpers work at the same time. There are eight kinds, and you can write your own.</p>
                 <p>I started it in April 2026. You need Kew and <a href="https://ollama.com" target="_blank" rel="noopener">Ollama</a>, which runs the models. Then it’s one command in your project:</p>
                 <p class="command"><b>$</b> kew init</p>

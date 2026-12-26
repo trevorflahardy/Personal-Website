@@ -125,7 +125,7 @@ const demo = compile('(a|b)*abb');
                 <p>Start at the first stop and read your text a letter at a time. Each letter is a line you can take. If you finish on a stop with a black center, the text matches.</p>
             </div>
             <h2>How a pattern becomes a map</h2>
-            <p>This one finds anything made of a’s and b’s that ends in “abb”. You’d write it <code>(a|b)*abb</code>. RegViz gets to the map in three goes.</p>
+            <p>This one finds anything made of a’s and b’s that ends in “abb”. You’d write it <code>(a|b)*abb</code>. RegViz gets to the map in three steps.</p>
             <ol>
                 <li v-for="d in drafts" :key="d.id">
                     <div><h3>{{ d.name }}</h3><p>{{ d.words }}</p><p class="count">{{ demo[d.id].states.length }} stops. In class it’s called {{ d.term }}.</p></div>
@@ -136,7 +136,7 @@ const demo = compile('(a|b)*abb');
 
         <section class="app">
             <h2>And this is the app</h2>
-            <p>The transit maps are just for this page. The app draws the same machines the way a textbook does, and lets you step through a string one letter at a time. It uses textbook symbols too, where <code>a+b</code> means a or b, and its first draft has a few more free hops than mine.</p>
+            <p>The transit maps are just for this page. The app draws the same machines the way a textbook does, and lets you step through a string one letter at a time. It uses textbook symbols too, where <code>a+b</code> means a or b, and its first draft has a few more free hops than the one above.</p>
             <img src="/regviz-app.webp" width="1700" height="850" alt="The RegViz app, with a pattern and a test string on the left and its first machine drawn on the right" loading="lazy" />
         </section>
 

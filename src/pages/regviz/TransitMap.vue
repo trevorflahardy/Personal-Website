@@ -37,7 +37,7 @@ const wide = (label: string) => Math.max(0.5, 0.26 + [...label].length * 0.17);
 <template>
     <svg :viewBox="box" aria-hidden="true">
         <template v-for="(t, k) in map.tracks" :key="k">
-            <path :d="t.d" class="casing" />
+            <path :d="t.d" class="casing" :class="{ thin: !machine.edges[k].set }" />
             <path ref="tracks" :d="t.d" class="track" :class="machine.edges[k].set ? `line-${t.color % 5}` : 'free'" />
         </template>
         <path v-for="(a, k) in arrows" :key="`a${k}`" d="M-.07 -.09 .05 0 -.07 .09" :transform="a" class="arrow" :class="{ dark: !machine.edges[k].set }" />
@@ -62,6 +62,7 @@ const wide = (label: string) => Math.max(0.5, 0.26 + [...label].length * 0.17);
 svg { display: block; overflow: visible; }
 path { fill: none; stroke-linejoin: round; }
 .casing { stroke: var(--ground); stroke-width: 0.32; }
+.casing.thin { stroke-width: 0.12; }
 .track { stroke: var(--line); stroke-width: 0.2; }
 .track.free { stroke: var(--ink); stroke-width: 0.07; stroke-dasharray: 0.13 0.09; }
 .arrow { stroke: #fff; stroke-width: 0.045; }

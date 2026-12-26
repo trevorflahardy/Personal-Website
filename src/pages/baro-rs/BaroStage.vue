@@ -119,7 +119,7 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
             <section class="chapter right snap">
                 <div class="copy">
                     <h2>Hold the face and the numbers appear</h2>
-                    <p>The eyes tell you how things are. When you want to know why, press and hold. These are the real screens from the firmware’s simulator.</p>
+                    <p>The eyes are there to tell you how things are. When you want to know why, press and hold. These are the real screens from the firmware’s simulator.</p>
                     <div class="choices" role="group" aria-label="Choose a screen">
                         <button v-for="s in screens" :key="s.id" type="button" :aria-pressed="screenId === s.id" @click="screenId = s.id">{{ s.label }}</button>
                     </div>

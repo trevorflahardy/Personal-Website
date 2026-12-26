@@ -31,7 +31,7 @@ defineProps<{ request: string; jobs: Agent[] }>();
     background: linear-gradient(90deg, rgb(70 74 60 / 0.13), transparent 9% 88%, rgb(70 74 60 / 0.16)), linear-gradient(#f1f0ea, #fbfaf6 30%, #f8f7f2 88%, #e9e8e0);
     color: var(--ink);
     font: 1em/1.45 "Departure Mono", ui-monospace, monospace;
-    mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--tooth) + 1px) no-repeat, conic-gradient(from 135deg at top, #000 90deg, transparent 0) 0 100% / calc(2 * var(--tooth)) var(--tooth) repeat-x;
+    mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--tooth) + 1px) no-repeat, conic-gradient(from -45deg at bottom, #000 90deg, transparent 0) 0 100% / calc(2 * var(--tooth)) var(--tooth) repeat-x;
 }
 p, ul { margin: 0; padding: 0; }
 .name { font-size: 2.1em; line-height: 1.1; text-align: center; }

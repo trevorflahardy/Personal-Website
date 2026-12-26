@@ -68,10 +68,10 @@ onMounted(async () => {
     await Promise.all(drawn.map((d, i) => d.draw(blocks[i].text)));
     ready.value = true;
     if (gone || touched) return;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return put(50);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return put(small() ? 50 : 33);
     // Pull the line once to show what it does.
     timers.push(window.setTimeout(() => { if (!touched) put(6, true); }, 900));
-    timers.push(window.setTimeout(() => { if (!touched) put(small() ? 56 : 47, true); }, 4200));
+    timers.push(window.setTimeout(() => { if (!touched) put(small() ? 50 : 33, true); }, 4200));
 });
 onBeforeUnmount(() => { gone = true; timers.forEach((t) => window.clearTimeout(t)); drawn.forEach((d) => d.stop()); });
 </script>
@@ -156,13 +156,13 @@ textarea::selection { background: rgb(255 138 92 / 0.35); }
 
 .line { position: absolute; inset: 0 auto 0 var(--pull); z-index: 3; width: 3rem; margin-left: -1.5rem; cursor: ew-resize; touch-action: none; outline: 0; }
 .line::before { content: ""; position: absolute; inset: 0 calc(50% - 2px); background: var(--handle); }
-.line span { position: absolute; top: 49%; left: 50%; display: grid; place-items: center; width: 3.8rem; height: 3.8rem; border-radius: 50%; background: var(--handle); color: #fff; box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.3); transform: translate(clamp(-100% + 0.4rem, -50%, 0%), -50%); }
+.line span { position: absolute; top: 57%; left: 50%; display: grid; place-items: center; width: 3.8rem; height: 3.8rem; border-radius: 50%; background: var(--handle); color: #fff; box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.3); transform: translate(clamp(-100% + 0.4rem, -50%, 0%), -50%); }
 .line:focus-visible span { outline: 3px solid var(--handle); outline-offset: 4px; }
 button:focus-visible { outline: 3px solid var(--handle); outline-offset: 3px; }
 
 @media (max-width: 760px) {
     .line { width: 2.2rem; margin-left: -1.1rem; pointer-events: none; }
-    .line span { top: min(48%, 48vh); pointer-events: auto; }
+    .line span { top: min(52%, 52vh); pointer-events: auto; }
    }
 @media (prefers-reduced-motion: reduce) { .gliding { transition: none; } }
 </style>
