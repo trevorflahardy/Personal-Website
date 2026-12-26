@@ -21,9 +21,9 @@ const WIDE: Pose[] = [
     { x: 0.215, y: -0.01, size: 0.235, yaw: -0.9, pitch: 0.32, explode: 1 },
 ];
 const TALL: Pose[] = [
-    { x: 0, y: 0.17, size: 0.2, yaw: -0.12, pitch: 0.04, explode: 0 },
-    { x: 0, y: 0.17, size: 0.2, yaw: 0.12, pitch: 0.02, explode: 0 },
-    { x: 0, y: 0.19, size: 0.12, yaw: -0.95, pitch: 0.34, explode: 1 },
+    { x: 0, y: 0.19, size: 0.17, yaw: -0.12, pitch: 0.04, explode: 0 },
+    { x: 0, y: 0.19, size: 0.17, yaw: 0.12, pitch: 0.02, explode: 0 },
+    { x: 0, y: 0.2, size: 0.115, yaw: -0.95, pitch: 0.34, explode: 1 },
 ];
 
 const LIGHT: Record<Mood, { key: string; keyPower: number; env: number }> = {
@@ -188,7 +188,8 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
     // Screen
     const display = layer(1.12, 'display');
     const screen = mesh(domeGeometry(0.835, 0.035), screenMat, 0, 0, 0.215);
-    screen.castShadow = false;
+    // A shallow dome that receives shadows shows stray lines at small sizes.
+    screen.castShadow = screen.receiveShadow = false;
     display.add(screen, disc(0.825, 0.05, chipMat, 0, 0, 0.188), disc(0.62, 0.03, metalMat, 0, 0, 0.15));
     display.add(box(0.26, 0.2, 0.012, goldMat, 0, -0.62, 0.14));
 
@@ -245,6 +246,8 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
         [-0.1, 1.56, -0.06], [-0.13, 1.3, -0.1], [-0.05, 1.08, -0.17],
     ].map((p) => new THREE.Vector3(...(p as [number, number, number]))), true);
     back.add(mesh(new THREE.TubeGeometry(cordCurve, 90, 0.028, 12, true), cordMat));
+
+    const insides: THREE.Object3D[] = [board, brain, sensors, gps, battery, ...display.children.filter((o) => o !== screen)];
 
     // Small parts share materials, so give each its own copy to light up.
     const glow = new Map<PartId, THREE.MeshStandardMaterial[]>();
@@ -339,6 +342,10 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
             dragPitch += (0 - dragPitch) * ease(2.2);
         }
 
+        // Closed, the insides only cost time and leak stray pixels at edges.
+        const open = pose.explode > 0.002;
+        for (const o of insides) o.visible = open;
+
         for (const l of layers) {
             l.group.position.z = l.spread * pose.explode;
             const id = l.ids[0];
@@ -354,6 +361,8 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
             }
             else l.group.position.y = next * (id === 'case' ? 0.1 : 0.3) * pose.explode;
         }
+        // On phones the text sits where the shade would fall.
+        shade.visible = camera.aspect >= 0.95;
         (shade.material as THREE.MeshBasicMaterial).opacity = facing;
 
         const lit = LIGHT[mood];

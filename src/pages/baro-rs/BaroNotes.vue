@@ -12,7 +12,7 @@ const most = storageTiers[0].mbPerYear;
     <section class="notes storage">
         <div>
             <h2>A year of air fits in 30 MB</h2>
-            <p>Baro keeps the last hour in full, then saves the low, high and average for longer and longer stretches. By my math, a 16 GB card would outlast everyone who owns one.</p>
+            <p>Baro keeps the last hour in full, then saves the low, high and average for longer and longer stretches. On paper, a 16 GB card would last for centuries.</p>
         </div>
         <dl>
             <div v-for="t in storageTiers" :key="t.name">

@@ -76,7 +76,8 @@ onMounted(async () => {
                 else if (mood.value === 'dark' && chapter.value === 0) reaction.value = wakeReaction;
             },
         });
-    } catch {
+    } catch (error) {
+        console.warn('Baro 3D scene unavailable, showing the flat face.', error);
         // No WebGL: show the same face, flat.
         failed.value = true;
         const { createFace } = await import('./baro-face');
@@ -280,10 +281,11 @@ h1 { font-size: clamp(6rem, 15vw, 14rem); line-height: 0.8; letter-spacing: -0.0
 .small { font-size: 1rem; }
 
 @media (max-aspect-ratio: 95/100) {
-    .chapter, .chapter.right { align-items: flex-end; justify-content: flex-start; padding: 52vh 1.5rem 2rem; margin-bottom: 30vh; }
+    .chapter, .chapter.right { align-items: flex-end; justify-content: flex-start; padding: 46vh 1.5rem 3rem; margin-bottom: 30vh; }
     .copy { width: 100%; max-width: 36rem; }
     .copy > * + *, .hero > .lead, .hero > .try { margin-top: 0.9rem; }
-    h1 { font-size: 5rem; }
+    h1 { font-size: 4.5rem; }
+    .reaction { min-height: 0; }
     .parts button { font-size: 1.2rem; min-height: 2.6rem; }
     .flat { top: 27%; right: 50%; width: 38vh; translate: 50% -50%; }
 }
