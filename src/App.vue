@@ -33,7 +33,7 @@ const isFullBleed = computed(() => Boolean(route.meta?.fullBleed));
 			class="z-20 h-screen w-screen relative flex flex-col overflow-y-clip no-scrollbar antialiased transition-[padding] duration-500 ease-in-out"
 			:class="isFullBleed
 				? 'p-0'
-				: 'pt-6 px-4 pb-6 sm:pt-8 sm:px-6 md:pt-8 md:px-6 md:pb-6 lg:px-8 lg:pt-8 xl:pt-6 xl:px-8 xl:pb-6 2xl:px-10 2xl:pt-8'">
+				: 'pt-6 px-4 pb-6 sm:pt-(--shell-y) sm:px-(--shell-x)'">
 			<Hero class="flex-1 min-h-0" />
 			<Footer v-if="!isFullBleed" />
 		</div>

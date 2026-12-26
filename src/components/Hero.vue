@@ -75,14 +75,16 @@ const exitFullBleed = () => {
 	<!-- Shell container.  In full-bleed mode the sidebar track collapses to zero
 	     and the gap vanishes so the page can claim the entire Hero area. -->
 	<div
-		class="flex items-center justify-center rounded-3xl h-full w-full no-scrollbar transition-all duration-500 ease-in-out"
+		class="shell relative flex items-center justify-center rounded-3xl h-full w-full no-scrollbar transition-all duration-500 ease-in-out"
 		:class="[
 			hidesSidebar ? 'gap-0' : 'gap-4 lg:gap-5',
+			isOpen ? 'shell--open' : !isFullBleed ? 'shell--window' : '',
+			isCollapsed ? '' : 'shell--sidebar',
 		]">
 
 		<!-- Desktop sidebar — hidden entirely in full-bleed mode. -->
-		<div class="hidden xl:flex h-full shrink-0 transition-all duration-500 ease-in-out overflow-hidden"
-			:class="hidesSidebar ? 'w-0 opacity-0' : 'w-[300px] 2xl:w-[340px] opacity-100'">
+		<div class="shell-sidebar hidden xl:flex h-full shrink-0 transition-all duration-500 ease-in-out overflow-hidden"
+			:class="hidesSidebar ? 'w-0 opacity-0' : 'w-(--sidebar-w) opacity-100'">
 			<Sidebar />
 		</div>
 
@@ -108,7 +110,7 @@ const exitFullBleed = () => {
 			     with page-level headers that start at top-left. -->
 			<button type="button" @click="toggle()"
 				v-show="!isFullBleed && !atTable"
-				class="hidden xl:flex absolute z-30 top-4 right-4 h-8 w-8 items-center justify-center rounded-xl
+				class="shell-toggle hidden xl:flex absolute z-30 top-4 right-4 h-8 w-8 items-center justify-center rounded-xl
 				       glass-thin bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20
 				       transition-all duration-300 ease-in-out cursor-pointer group"
 				:title="isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'">
@@ -117,7 +119,7 @@ const exitFullBleed = () => {
 			</button>
 
 			<!-- Mobile sidebar (hamburger-driven overlay). -->
-			<Sidebar v-if="!isFullBleed" class="xl:hidden absolute h-full" />
+			<Sidebar v-if="!isFullBleed" class="shell-menu xl:hidden absolute h-full" />
 
 			<!-- Full-bleed "return to site" pill.  Pinned top-left on every
 			     takeover page so the user always has an escape hatch back to
@@ -161,6 +163,52 @@ html:not(.dark) .scroll-progress {
 			rgba(15, 23, 42, 0.5),
 			rgba(15, 23, 42, 0.25) 70%,
 			rgba(15, 23, 42, 0.1));
+}
+
+.shell {
+	--sidebar-w: 256px;
+	/* What the sidebar takes from the window's left side. */
+	--window-inset: 0px;
+}
+
+@media (min-width: 1280px) {
+	.shell--sidebar {
+		--window-inset: calc(var(--sidebar-w) + 1.25rem);
+	}
+}
+
+@media (min-width: 1024px) {
+	/* The window floats in the room. */
+	.shell--window {
+		flex: none;
+		width: var(--window-w);
+		height: var(--window-h);
+		margin-left: calc(var(--window-x) - var(--shell-x));
+		margin-top: calc(var(--window-y) - var(--shell-y));
+	}
+
+	/* An open page has the whole room and places its own window in it, so only
+	   the sidebar goes where the window is. */
+	.shell--open .shell-sidebar {
+		position: absolute;
+		z-index: 10;
+		left: calc(var(--window-x) - var(--shell-x));
+		top: calc(var(--window-y) - var(--shell-y));
+		height: var(--window-h);
+	}
+	.shell--open .shell-menu {
+		left: calc(var(--window-x) - var(--shell-x));
+		top: calc(var(--window-y) - var(--shell-y));
+		width: auto;
+		height: var(--window-h);
+	}
+	.shell--open .shell-toggle {
+		right: calc(var(--window-x) - var(--shell-x) + 1rem);
+		top: calc(var(--window-y) - var(--shell-y) + 1rem);
+	}
+	.shell--open {
+		gap: 0;
+	}
 }
 
 /* Default card chrome — rounded corners + subtle outline.  Transitions so the

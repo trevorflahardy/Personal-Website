@@ -1,6 +1,6 @@
 """The outsides of the garage and the gym. The site lifts them off like lids.
 
-    python3 shells.py <outdir> --font <Gabarito.ttf> [--preview]
+    python3 shells.py <outdir> --font <Inter.ttf> [--preview]
 """
 
 import sys

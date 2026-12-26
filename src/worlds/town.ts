@@ -20,40 +20,15 @@ import {
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { clamp01, lerp, pop, ramp } from "./ease";
+import { onPlot, ROAD, Way } from "./map";
 
-// The town between the three stops: houses and trees, cars that go round the
-// ring road, and people out for a walk. Built by tools/table-worlds/town.mjs.
+// The map between the three stops: homes, shops and woods, cars on the road,
+// boats in the bay and people out for a walk. Built by tools/table-worlds/town.mjs.
 
-/** The middle of the ring road, matching RING in town.mjs. */
-const RING = { half: 30, z: 2.4, radius: 6 };
-const PAVEMENT = 0.1;
-
-/** A place on a line `offset` metres outside the middle of the road. */
-export function onRing(distance: number, offset: number, at: Vector3) {
-    const r = RING.radius + offset;
-    const straight = RING.half * 2;
-    const bend = Math.PI * r;
-    const length = 2 * (straight + bend);
-    let d = ((distance % length) + length) % length;
-    if (d < straight) {
-        at.set(-RING.half + d, 0, RING.z + r);
-        return 0;
-    }
-    d -= straight;
-    if (d < bend) {
-        const a = d / r;
-        at.set(RING.half + Math.sin(a) * r, 0, RING.z + Math.cos(a) * r);
-        return a;
-    }
-    d -= bend;
-    if (d < straight) {
-        at.set(RING.half - d, 0, RING.z - r);
-        return Math.PI;
-    }
-    const a = (d - straight) / r;
-    at.set(-RING.half - Math.sin(a) * r, 0, RING.z - Math.cos(a) * r);
-    return Math.PI + a;
-}
+const road = new Way(ROAD, true);
+const PAVEMENT = 0.12;
+/** Where Main Street and its pavements are. */
+const onMain = (x: number, z: number) => z > 9 && z < 23 && Math.abs(x) < 17;
 
 interface Copy {
     mesh: InstancedMesh;
@@ -63,6 +38,8 @@ interface Copy {
     scale: Vector3;
     /** 0 to 1. When it pops up, from the middle of town outward. */
     order: number;
+    /** Boats rise and fall with the water. */
+    afloat: boolean;
 }
 
 interface Car {
@@ -84,41 +61,54 @@ const CAR_SCALE = 0.84;
 const LANE = 1.05;
 /** Metres a second. Everyone in a lane goes the same speed, so nobody crashes. */
 const DRIVE = { outer: 4.2, inner: 3.5 };
-const TRAFFIC: [string, number, "outer" | "inner"][] = [
-    ["suv", 6, "outer"],
-    ["bus", 52, "outer"],
-    ["wedge", 92, "outer"],
-    ["minivan", 128, "outer"],
-    ["pickup", 20, "inner"],
-    ["hatchback", 66, "inner"],
-    ["muscle", 104, "inner"],
+/** Model, how far round the road it starts (0 to 1), its lane, and a colour of its own. */
+const TRAFFIC: [string, number, "outer" | "inner", number?][] = [
+    ["sedan", 0.02, "outer"],
+    ["kei", 0.2, "outer"],
+    ["bus", 0.45, "outer"],
+    ["coupe", 0.74, "outer", 0xf2c230],
+    ["super", 0.14, "inner"],
+    ["hatchback", 0.47, "inner"],
+    ["muscle", 0.76, "inner"],
 ];
-const PARKED: [string, number, number, number][] = [
-    ["muscle", -28.5, 2.3, 0],
-    ["wedge", -25.8, 2.3, 0],
+/** Model, place, turn in degrees, and a colour of its own. */
+const PARKED: [string, number, number, number, number?][] = [
+    ["coupe", ...onPlot("garage", -6.7, 2.6), 48],
+    ["sedan", ...onPlot("garage", -9.6, 4.4), 62, 0x3d434b],
+    ["pickup", -40.4, 24.4, 200],
+    ["super", 1.4, -17.1, 90, 0x7ac943],
+    ["suv", 14.9, -15.6, 118],
+    ["coupe", 35.2, 17, 180, 0xf4f2ec],
+    ["kei", 26.6, 18.2, 100],
 ];
+/** Model, start round the road, side of the road, and speed. */
 const WALKING: [string, number, number, number][] = [
-    ["resident", 12, 2.75, 1.15],
-    ["child", 9.8, 2.75, 1.15],
-    ["student", 78, 2.75, -1.05],
-    ["parent", 44, -2.75, 1.0],
-    ["resident", 120, -2.75, -1.1],
+    ["resident", 0.05, -3.4, 1.15],
+    ["child", 0.036, -3.4, 1.15],
+    ["student", 0.17, 3.4, -1.05],
+    ["parent", 0.55, 3.2, 1.0],
+    ["resident", 0.9, 3.3, -1.1],
 ];
 const STANDING: [string, string, number, number, number][] = [
-    ["mechanic", "talking", -23.4, 3.7, -70],
-    ["parent", "talking", 9.2, 3.4, 60],
-    ["student", "talking", 10.2, 3.9, -120],
-    ["child", "dance", 13.7, 2.4, 70],
-    ["resident", "arms-folded", 13.6, 3.5, 85],
+    ["mechanic", "talking", ...onPlot("garage", -4.9, 4), -50],
+    ["parent", "talking", 7.0, 12.6, 60],
+    ["student", "talking", 7.9, 13.1, -120],
+    ["child", "dance", 12.4, 23.0, 0],
+    ["resident", "arms-folded", ...onPlot("court", 6.3, 2), -110],
+    ["child", "dance", ...onPlot("court", -2.4, -9.2), 10],
 ];
 
 const matrix = new Matrix4();
 const scale = new Vector3();
+const place = new Vector3();
+const tilt = new Quaternion();
 const UP = new Vector3(0, 1, 0);
+const FORE = new Vector3(0, 0, 1);
 
 export class Town {
     readonly group = new Group();
-    private readonly land: Object3D;
+    private readonly land = new Group();
+    private readonly sea = new Group();
     private readonly copies: Copy[] = [];
     private readonly batches: InstancedMesh[] = [];
     private readonly cars: Car[] = [];
@@ -126,40 +116,48 @@ export class Town {
     private readonly life = new Group();
     private readonly mixers: AnimationMixer[] = [];
     private readonly glows = new Set<MeshStandardMaterial>();
+    private readonly water = new Set<MeshStandardMaterial>();
     private readonly beam: MeshBasicMaterial;
     private readonly pool: MeshBasicMaterial;
     private readonly pools = new Group();
     private grown = -1;
 
     constructor(town: GLTF, traffic: GLTF, people: GLTF) {
-        this.land = this.plant(town.scene);
+        const lamps = this.plant(town.scene);
         this.beam = new MeshBasicMaterial({ map: fan(), color: 0xffe2a8, transparent: true, blending: AdditiveBlending, depthWrite: false });
         this.pool = new MeshBasicMaterial({ map: spot(), color: 0xffc67a, transparent: true, blending: AdditiveBlending, depthWrite: false });
         this.drive(traffic.scene);
         this.walk(people.scene, people.animations);
         this.group.add(this.life, this.pools);
         const flat = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-        for (const [x, z] of [[-28, -4.6], [-9.5, -4.6], [9.5, -4.6], [28, -4.6], [-7.9, 9.4], [11.1, 9.4]]) {
+        for (const { x, z } of lamps) {
             const light = new Mesh(flat, this.pool);
             light.position.set(x, 0.16, z);
-            light.scale.setScalar(8.5);
+            light.scale.setScalar(7.5);
             this.pools.add(light);
         }
     }
 
     /** Turns repeated models into instances, so the town is few draw calls. */
-    private plant(scene: Object3D): Object3D {
+    private plant(scene: Object3D): Vector3[] {
         scene.updateMatrixWorld(true);
         const groups = new Map<BufferGeometry, Mesh[]>();
-        let land: Object3D | null = null;
+        const lamps: Vector3[] = [];
+        const boats = new Set<Mesh>();
+        const bases: [Group, Mesh][] = [];
         scene.traverse((node) => {
             if (!(node instanceof Mesh)) return;
             const material = node.material as MeshStandardMaterial;
             if (material.name === "glow") this.glows.add(material);
-            if (node.name.startsWith("ground")) {
-                land = node;
+            if (material.name === "pool") this.water.add(material);
+            // Their own transforms hold the file's compression, so growth goes on a parent.
+            const base = { ground: this.land, sea: this.sea }[node.name];
+            if (base) {
+                bases.push([base, node]);
                 return;
             }
+            if (node.name.startsWith("boat")) boats.add(node);
+            if (node.name.startsWith("lamp") && material.name === "glow") lamps.push(node.getWorldPosition(new Vector3()));
             groups.set(node.geometry, [...(groups.get(node.geometry) ?? []), node]);
         });
         for (const [geometry, nodes] of groups) {
@@ -171,44 +169,54 @@ export class Town {
                 const turn = new Quaternion();
                 const size = new Vector3();
                 node.matrixWorld.decompose(position, turn, size);
-                this.copies.push({ mesh, index, position, turn, scale: size, order: clamp01(Math.abs(position.x) / 46) });
+                this.copies.push({ mesh, index, position, turn, scale: size, order: clamp01(Math.hypot(position.x, position.z * 1.3) / 58), afloat: boats.has(node) });
             });
             this.batches.push(mesh);
             this.group.add(mesh);
         }
-        const ground = land! as Mesh;
-        ground.receiveShadow = true;
-        ground.castShadow = true;
-        // Its own transform holds the file's compression, so growth goes on a parent.
-        const holder = new Group();
-        holder.add(ground);
-        this.group.add(holder);
-        return holder;
+        for (const [base, mesh] of bases) {
+            mesh.receiveShadow = true;
+            mesh.castShadow = base === this.land;
+            base.add(mesh);
+            this.group.add(base);
+        }
+        return lamps;
     }
 
     private drive(scene: Object3D) {
         const shade = (root: Object3D) => root.traverse((node) => (node.castShadow = node.receiveShadow = true));
         const flat = new PlaneGeometry(2.4, 5).rotateX(-Math.PI / 2).translate(0, 0.09, 4.6);
-        const make = (name: string) => {
+        const make = (name: string, color?: number) => {
             const body = scene.getObjectByName(name)!.clone();
             body.scale.setScalar(CAR_SCALE);
             shade(body);
+            if (color !== undefined) this.respray(body, color);
             this.life.add(body);
             return body;
         };
-        for (const [name, start, side] of TRAFFIC) {
-            const body = make(name);
+        for (const [name, start, side, color] of TRAFFIC) {
+            const body = make(name, color);
             const wheels: Object3D[] = [];
             body.traverse((node) => node.name.startsWith("wheel") && wheels.push(node));
             const beam = new Mesh(flat, this.beam);
             body.add(beam);
-            this.cars.push({ body, wheels, beam, start, lane: side === "outer" ? 1 : -1 });
+            this.cars.push({ body, wheels, beam, start: start * road.length, lane: side === "outer" ? 1 : -1 });
         }
-        for (const [name, x, z, turn] of PARKED) {
-            const body = make(name);
+        for (const [name, x, z, turn, color] of PARKED) {
+            const body = make(name, color);
             body.position.set(x, 0.03, z);
             body.rotation.y = (turn * Math.PI) / 180;
         }
+    }
+
+    private respray(body: Object3D, color: number) {
+        let coat: MeshStandardMaterial | null = null;
+        body.traverse((node) => {
+            if (!(node instanceof Mesh) || !(node.material as Material).name.endsWith("_paint")) return;
+            coat ??= (node.material as MeshStandardMaterial).clone();
+            coat.color.set(color);
+            node.material = coat;
+        });
     }
 
     private walk(scene: Object3D, clips: AnimationClip[]) {
@@ -229,11 +237,11 @@ export class Town {
             return body;
         };
         for (const [name, start, lane, speed] of WALKING) {
-            this.walkers.push({ body: make(name, "walk", Math.abs(speed) / 1.01), start, lane, speed });
+            this.walkers.push({ body: make(name, "walk", Math.abs(speed) / 1.01), start: start * road.length, lane, speed });
         }
         for (const [name, clip, x, z, turn] of STANDING) {
             const body = make(name, clip);
-            body.position.set(x, 0, z);
+            body.position.set(x, onMain(x, z) ? PAVEMENT : 0.02, z);
             body.rotation.y = (turn * Math.PI) / 180;
         }
     }
@@ -244,6 +252,7 @@ export class Town {
             this.grown = growth;
             const spread = Math.max(ramp(growth, 0, 0.42), 0.001);
             this.land.scale.set(spread, Math.max(ramp(growth, 0.05, 0.4), 0.001), spread);
+            this.sea.scale.copy(this.land.scale);
             for (const copy of this.copies) {
                 const from = 0.3 + copy.order * 0.42;
                 const size = Math.max(pop(growth, from, from + 0.26), 0.0001);
@@ -252,22 +261,33 @@ export class Town {
                 copy.mesh.instanceMatrix.needsUpdate = true;
             }
         }
+        // The tide moves the water's edge up and down the sand.
+        const swell = Math.sin(time * 0.7) * 0.05;
+        this.sea.position.y = swell * growth;
+        for (const copy of this.copies) {
+            if (!copy.afloat || growth < 0.9) continue;
+            place.copy(copy.position);
+            place.y += swell + Math.sin(time * 1.1 + copy.position.x) * 0.07;
+            tilt.setFromAxisAngle(FORE, Math.sin(time * 0.9 + copy.position.z) * 0.04).premultiply(copy.turn);
+            copy.mesh.setMatrixAt(copy.index, matrix.compose(place, tilt, copy.scale));
+            copy.mesh.instanceMatrix.needsUpdate = true;
+        }
         this.life.visible = growth > 0.7;
         const arrive = Math.max(ramp(growth, 0.72, 0.98), 0.001);
 
         for (const { body, wheels, beam, start, lane } of this.cars) {
             const travelled = time * (lane > 0 ? DRIVE.outer : DRIVE.inner);
-            const heading = onRing(start + travelled * lane, LANE * lane, body.position);
-            body.position.y = 0.04;
-            body.rotation.y = heading + (lane > 0 ? Math.PI / 2 : -Math.PI / 2);
+            const { x, z, heading } = road.at(start + travelled * lane, LANE * lane);
+            body.position.set(x, 0.06, z);
+            body.rotation.y = lane > 0 ? heading : heading + Math.PI;
             body.scale.setScalar(CAR_SCALE * arrive);
             for (const wheel of wheels) wheel.rotation.x = (travelled / 0.3) % (Math.PI * 2);
             beam.visible = night > 0.05;
         }
         for (const { body, start, lane, speed } of this.walkers) {
-            const heading = onRing(start + time * speed, lane, body.position);
-            body.position.y = PAVEMENT;
-            body.quaternion.setFromAxisAngle(UP, heading + (speed > 0 ? Math.PI / 2 : -Math.PI / 2));
+            const { x, z, heading } = road.at(start + time * speed, lane);
+            body.position.set(x, onMain(x, z) && z > 13 ? PAVEMENT : 0.02, z);
+            body.quaternion.setFromAxisAngle(UP, speed > 0 ? heading : heading + Math.PI);
             body.scale.setScalar(arrive);
         }
         if (this.life.visible) this.mixers.forEach((mixer) => mixer.update(dt));
@@ -275,6 +295,11 @@ export class Town {
         for (const material of this.glows) {
             material.emissive.copy(WINDOW);
             material.emissiveIntensity = night * 1.5;
+        }
+        // Pools are lit from below after dark.
+        for (const material of this.water) {
+            material.emissive.copy(POOL);
+            material.emissiveIntensity = night * 0.9;
         }
         this.beam.opacity = night * 0.55;
         this.pool.opacity = night * 0.5 * ramp(growth, 0.8, 1);
@@ -303,6 +328,7 @@ export class Town {
 }
 
 const WINDOW = new Color(0xffb65c);
+const POOL = new Color(0x2fc4e0);
 
 function draw(size: number, alpha: (x: number, y: number) => number) {
     const canvas = document.createElement("canvas");

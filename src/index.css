@@ -880,3 +880,35 @@ html.gl-glass [data-glass-pane] > .glass-thick::after {
     scrollbar-width: none;
   }
 }
+
+/* The site's window. On wide screens it floats in the room, in the same place
+   as the headset's window at the end of the intro film, so both must read these
+   values. The shares are of the 16:9 room picture once it covers the browser. */
+:root {
+    /* How far the page's layout sits in from the edges of the browser. */
+    --shell-x: 1.5rem;
+    --shell-y: 2rem;
+    --window-radius: 24px;
+}
+
+@media (min-width: 1024px) {
+    :root {
+        --shell-x: 2rem;
+        --room-w: max(100vw, 100vh * 16 / 9);
+        --room-h: max(100vh, 100vw * 9 / 16);
+        /* Never too small to read, or over the light switch in the last 88px. */
+        --window-min: 800px;
+        --window-w: min(max(0.64 * var(--room-w), var(--window-min)), 100vw - 2 * var(--shell-x));
+        --window-h: min(max(0.66 * var(--room-h), 600px), 100vh - 88px - var(--shell-y));
+        --window-x: calc((100vw - var(--window-w)) / 2);
+        --window-y: clamp(var(--shell-y), 50vh - 0.04 * var(--room-h) - var(--window-h) / 2, 100vh - 88px - var(--window-h));
+        --window-radius: calc(0.02 * var(--room-w));
+    }
+}
+
+/* Room for the sidebar too. */
+@media (min-width: 1280px) {
+    :root {
+        --window-min: 960px;
+    }
+}

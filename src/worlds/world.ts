@@ -1,7 +1,7 @@
 import { Group, Mesh, Vector3, type MeshStandardMaterial, type Object3D } from "three";
 import type { Font } from "three/addons/loaders/FontLoader.js";
 import { pop, ramp } from "./ease";
-import { Callout, words, type CalloutSpec } from "./labels";
+import { Callout, forget, words, type CalloutSpec } from "./labels";
 
 export interface Moment {
     /** Scroll position from this world's stop. 0 is settled, and ±0.5 is the next stop's halfway mark. */
@@ -120,7 +120,7 @@ export abstract class World {
 
     dispose() {
         this.labels.forEach((label) => label.dispose());
-        this.heading?.geometry.dispose();
+        if (this.heading) forget(this.heading);
         this.model.traverse((node) => {
             if (!(node instanceof Mesh)) return;
             node.geometry.dispose();

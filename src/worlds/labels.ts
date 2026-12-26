@@ -1,8 +1,11 @@
 import {
+    CanvasTexture,
     CylinderGeometry,
     Group,
     Mesh,
+    MeshBasicMaterial,
     MeshStandardMaterial,
+    PlaneGeometry,
     TorusGeometry,
     Vector3,
     type Object3D,
@@ -29,22 +32,77 @@ const end = new Vector3();
 const start = new Vector3();
 const UP = new Vector3(0, 1, 0);
 
-/** `material` is the face, then the sides, which outline it on any background. */
+/**
+ * Solid letters with a soft shadow of themselves behind, which keeps them
+ * readable on white houses and sand. `material` is the face, then the sides.
+ */
 export function words(font: Font, text: string, size: number, material: MeshStandardMaterial[]) {
     const geometry = new TextGeometry(text, {
         font,
         size,
-        depth: size * 0.14,
-        curveSegments: 5,
+        depth: size * 0.16,
+        curveSegments: 8,
         bevelEnabled: true,
-        bevelThickness: size * 0.05,
-        bevelSize: size * 0.055,
-        bevelSegments: 1,
+        bevelThickness: size * 0.02,
+        bevelSize: size * 0.014,
+        bevelSegments: 2,
     });
+    geometry.computeBoundingBox();
+    // Centring moves the box too, so keep where it was.
+    const { min, max } = geometry.boundingBox!.clone();
     geometry.center();
     const mesh = new Mesh(geometry, material);
     mesh.castShadow = true;
+
+    const pad = size * 0.7;
+    const [wide, high] = [max.x - min.x + pad * 2, max.y - min.y + pad * 2];
+    const haze = new Mesh(
+        new PlaneGeometry(wide, high),
+        new MeshBasicMaterial({ map: blur(font, text, size, min, pad, wide, high), color: 0x10161f, transparent: true, depthWrite: false }),
+    );
+    haze.name = "haze";
+    haze.position.z = -size * 0.13;
+    mesh.add(haze);
     return mesh;
+}
+
+/** The letters, out of focus, as an opacity map. */
+function blur(font: Font, text: string, size: number, min: Vector3, pad: number, wide: number, high: number) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = Math.round((512 * high) / wide);
+    const context = canvas.getContext("2d")!;
+    const k = canvas.width / wide;
+    // Draw the letters off to one side, so that only their shadow shows.
+    const aside = canvas.width * 2;
+    context.shadowOffsetX = aside;
+    context.shadowColor = "#fff";
+    context.beginPath();
+    for (const shape of font.generateShapes(text, size)) {
+        const { shape: outline, holes } = shape.extractPoints(6);
+        for (const ring of [outline, ...holes]) {
+            ring.forEach(({ x, y }, i) => {
+                const [px, py] = [(x - min.x + pad) * k - aside, canvas.height - (y - min.y + pad) * k];
+                if (i) context.lineTo(px, py);
+                else context.moveTo(px, py);
+            });
+            context.closePath();
+        }
+    }
+    for (const reach of [0.5, 0.16]) {
+        context.shadowBlur = size * reach * k;
+        context.fill("evenodd");
+    }
+    return new CanvasTexture(canvas);
+}
+
+/** Frees what `words` made, apart from the materials it was given. */
+export function forget(mesh: Mesh) {
+    mesh.geometry.dispose();
+    const haze = mesh.getObjectByName("haze") as Mesh<PlaneGeometry, MeshBasicMaterial>;
+    haze.geometry.dispose();
+    haze.material.map?.dispose();
+    haze.material.dispose();
 }
 
 export class Callout {
@@ -117,7 +175,7 @@ export class Callout {
     }
 
     dispose() {
-        this.label.geometry.dispose();
+        forget(this.label);
         this.line.geometry.dispose();
         this.ring.geometry.dispose();
         this.glow.forEach(({ material }) => material.dispose());
