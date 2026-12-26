@@ -13,6 +13,7 @@ Both pages are a mock of Discord that you can use. A visitor types a slash comma
 
 - `src/components/discord/DiscordMock.vue`: servers, channels, chat, composer with the command list, members.
 - `DiscordMessage.vue`: one message with embed, buttons, select and the "only you can see this" state.
+- `BotNotes.vue`: the story below the mock, told as Trev's own messages in a channel. The button at the top of the chat jumps to it.
 - `MockText.ts`: Discord's text marks. It builds nodes, so typed text never becomes HTML.
 - `chai/chai-bot.ts` and `fury/fury-bot.ts`: each bot's server, people and commands.
 - `chai/locker-art.ts`: draws the pretend locker on a canvas.
@@ -27,3 +28,5 @@ A command's `run` returns a function that describes the message. When reactive s
 - People, teams, balances and cosmetics are invented. Don't use Fortnite artwork.
 - Every button does something. Don't add one that is only for show.
 - Avoid class names from `src/index.css` such as `body` and `subtitle`. They restyle the text.
+- The welcome text must tell someone who has never used Discord or Fortnite what the bot does. Explain a word like locker or scrim the first time.
+- Trev hasn't said why they built Chai. Don't guess it.

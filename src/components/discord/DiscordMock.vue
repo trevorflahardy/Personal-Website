@@ -124,6 +124,7 @@ const onKey = (e: KeyboardEvent) => {
     }
 };
 const browse = () => { chosen.value = null; draft.value = '/'; listOpen.value = true; input.value?.focus(); };
+const toNotes = () => document.getElementById('bot-notes')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 const dismiss = (id: number) => { messages.splice(messages.findIndex((m) => m.id === id), 1); input.value?.focus(); };
 </script>
 
@@ -148,7 +149,7 @@ const dismiss = (id: number) => { messages.splice(messages.findIndex((m) => m.id
         </div>
 
         <div class="chat">
-            <p class="top"><span class="hash" aria-hidden="true">#</span><b>{{ bot.channel }}</b><span class="topic">{{ bot.topic }}</span></p>
+            <p class="top"><span class="hash" aria-hidden="true">#</span><b>{{ bot.channel }}</b><span class="topic">{{ bot.topic }}</span><a class="why" href="#bot-notes" @click.prevent="toNotes">{{ bot.notes }} <span class="pi pi-arrow-down" aria-hidden="true" /></a></p>
 
             <div ref="log" class="log" @scroll.passive="onScroll" data-lenis-prevent tabindex="0" role="log" :aria-label="`Messages in ${bot.channel}`">
                 <div class="welcome">
@@ -233,6 +234,9 @@ i { font-style: normal; }
 .top { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border-bottom: 1px solid var(--d-line); white-space: nowrap; }
 .top b { font-weight: 600; color: var(--d-strong); }
 .topic { overflow: hidden; text-overflow: ellipsis; margin-left: 8px; padding-left: 16px; border-left: 1px solid var(--d-line); font-size: 14px; color: var(--d-mute); }
+.why { display: flex; align-items: center; gap: 6px; min-height: 36px; margin-left: auto; padding: 0 12px; border-radius: 8px; background: #4752c4; color: #fff; font-size: 14px; font-weight: 500; }
+.why:hover { background: #5865f2; }
+.why .pi { font-size: 11px; }
 .log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 24px; scrollbar-width: thin; scrollbar-color: var(--d-line) transparent; }
 .log:focus-visible { outline-offset: -2px; }
 .welcome { max-width: 44rem; padding: clamp(24px, 9vh, 88px) 16px 8px; }

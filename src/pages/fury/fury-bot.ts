@@ -11,8 +11,8 @@ const list = (names: string[]) => names.map((x) => `<@${x}>`).join(', ');
 interface Team { id: number; name: string; members: string[]; subs: string[]; captains: string[] }
 const server = reactive({
     teams: [
-        { id: 276, name: 'RL2', members: ['You', 'Jun'], subs: [], captains: ['Jun'] },
-        { id: 275, name: 'RL1', members: ['Nico', 'Priya'], subs: ['Sam'], captains: ['Nico'] },
+        { id: 276, name: 'Rocket B', members: ['You', 'Jun'], subs: [], captains: ['Jun'] },
+        { id: 275, name: 'Rocket A', members: ['Nico', 'Priya'], subs: ['Sam'], captains: ['Nico'] },
     ] as Team[],
     counter: true,
     dms: false,
@@ -73,10 +73,10 @@ const createScrim = (_: string, { say }: CommandContext) => {
         away.asked = true;
         const mine = (who: string) => ({ label: `Confirm as ${who}`, style: 'success' as const, disabled: away.votes.includes(who), press: () => { away.votes.push(who); } });
         say(() => ({
-            content: '<@RL1>',
+            content: '<@Rocket A>',
             embed: away.votes.length < 2
-                ? { title: 'Scrim Incoming!', description: `Team **RL2** would like to scrim your team on ${when}.`, fields: [{ name: 'Vote(s) Needed', value: `**${2 - away.votes.length} vote(s) are needed** for this team to confirm the scrim.` }] }
-                : { title: 'Scrim Scheduled', description: `Your scrim against **RL2** has been confirmed for ${when}.` },
+                ? { title: 'Scrim Incoming!', description: `Team **Rocket B** would like to scrim your team on ${when}.`, fields: [{ name: 'Vote(s) Needed', value: `**${2 - away.votes.length} vote(s) are needed** for this team to confirm the scrim.` }] }
+                : { title: 'Scrim Scheduled', description: `Your scrim against **Rocket B** has been confirmed for ${when}.` },
             rows: away.votes.length < 2 ? [[mine('Nico'), mine('Priya')]] : [],
         }));
     };
@@ -84,15 +84,15 @@ const createScrim = (_: string, { say }: CommandContext) => {
         const ready = home.votes.length === 2;
         const done = away.votes.length === 2;
         if (done) {
-            return { embed: { title: 'Scrim Scheduled', description: `A scrim on ${when} **against RL1** has been fully scheduled.`, fields: [
-                { name: 'How do I Scrim?', value: 'When it’s time, Fury creates a chat for both teams. **RL2** makes the private match and **RL1** joins it. The chat is deleted after 5 hours.' },
+            return { embed: { title: 'Scrim Scheduled', description: `A scrim on ${when} **against Rocket A** has been fully scheduled.`, fields: [
+                { name: 'How do I Scrim?', value: 'When it’s time, Fury creates a chat for both teams. **Rocket B** makes the private match and **Rocket A** joins it. The chat is deleted after 5 hours.' },
                 { name: 'Confirmed Teammates', value: list(home.votes), inline: true }, { name: 'Confirmed Opposing Members', value: list(away.votes), inline: true },
             ] } };
         }
-        if (ready) return { embed: { title: 'Waiting RL1 Confirmation!', description: `This team has confirmed the scrim, now it’s time for **RL1** to do the same. I’m waiting for **${2 - away.votes.length} vote(s) from the opposing team**.`, fields: [{ name: 'Scrim Date and Time', value: when }] } };
+        if (ready) return { embed: { title: 'Waiting Rocket A Confirmation!', description: `This team has confirmed the scrim, now it’s time for **Rocket A** to do the same. I’m waiting for **${2 - away.votes.length} vote(s) from the opposing team**.`, fields: [{ name: 'Scrim Date and Time', value: when }] } };
         return {
-            content: '<@RL2>', mentions: true,
-            embed: { title: 'Confirm The Scrim', description: `Use the "Confirm" button below to confirm you want to participate in the scrim scheduled for ${when}, **playing against RL1**.`, fields: [
+            content: '<@Rocket B>', mentions: true,
+            embed: { title: 'Confirm The Scrim', description: `Use the "Confirm" button below to confirm you want to participate in the scrim scheduled for ${when}, **playing against Rocket A**.`, fields: [
                 { name: 'Confirmed Members', value: list(home.votes) || 'No confirmed members on this team.' },
                 { name: 'Vote(s) Needed', value: `**${2 - home.votes.length} vote(s) are needed** for this team to confirm the scrim.` },
             ] },
@@ -150,10 +150,10 @@ const startPractice = () => {
     const state = reactive({ here: ['You', 'Jun'], minutes: 0 });
     return (): Look => (state.here.length > 1
         ? {
-            embed: { title: 'RL2 Practice Started', description: 'Fury logs when each teammate joins and leaves the voice channel. Practice ends once fewer than two people are left.', fields: [{ name: 'In Voice', value: list(state.here) }, { name: 'Time So Far', value: `**${state.minutes} minutes**` }] },
+            embed: { title: 'Rocket B Practice Started', description: 'Fury logs when each teammate joins and leaves the voice channel. Practice ends once fewer than two people are left.', fields: [{ name: 'In Voice', value: list(state.here) }, { name: 'Time So Far', value: `**${state.minutes} minutes**` }] },
             rows: [[{ label: 'Skip 30 Minutes', press: () => { state.minutes += 30; } }, { label: 'Leave Voice', style: 'danger', press: () => { state.here = ['Jun']; } }]],
         }
-        : { embed: { title: 'RL2 Practice Ended.', description: 'This practice started by <@You> has come to an end.', fields: [{ name: 'Attended Members', value: `2 members attended this practice session.\n<@You>: ${state.minutes} minutes\n<@Jun>: ${state.minutes} minutes` }] } });
+        : { embed: { title: 'Rocket B Practice Ended.', description: 'This practice started by <@You> has come to an end.', fields: [{ name: 'Attended Members', value: `2 members attended this practice session.\n<@You>: ${state.minutes} minutes\n<@Jun>: ${state.minutes} minutes` }] } });
 };
 
 export const fury: MockBot = {
@@ -163,21 +163,22 @@ export const fury: MockBot = {
     server: 'Esports Club',
     channel: 'bot-commands',
     topic: 'A mock-up. Nothing here reaches Discord.',
+    notes: 'Why I built it',
     channels: [
         { group: 'Club', items: [{ name: 'announcements' }, { name: 'general' }, { name: 'bot-commands' }] },
-        { group: 'RL1', items: [{ name: 'team-chat' }, { name: 'Voice Chat', voice: [] }] },
-        { group: 'RL2', items: [{ name: 'team-chat' }, { name: 'Voice Chat', voice: ['Jun'] }] },
+        { group: 'Rocket A', items: [{ name: 'team-chat' }, { name: 'Voice Chat', voice: [] }] },
+        { group: 'Rocket B', items: [{ name: 'team-chat' }, { name: 'Voice Chat', voice: ['Jun'] }] },
         { group: 'Staff', items: [{ name: 'infractions' }, { name: 'image-requests' }] },
     ],
     members: [
         { group: 'Bots', people: [{ name: 'Fury', icon, app: true }] },
-        { group: 'RL1', people: [{ name: 'Nico', color: '#c2566b' }, { name: 'Priya', color: '#8a6bb0' }] },
-        { group: 'RL2', people: [{ name: 'Jun', color: '#3f7fb5' }] },
+        { group: 'Rocket A', people: [{ name: 'Nico', color: '#c2566b' }, { name: 'Priya', color: '#8a6bb0' }] },
+        { group: 'Rocket B', people: [{ name: 'Jun', color: '#3f7fb5' }] },
         { group: 'Online', people: [{ name: 'Sam', color: '#5f8a43' }] },
     ],
     welcome: {
         title: 'Try Fury',
-        text: 'Fury is the Discord bot I built to run my school’s esports club. It sets up teams, books matches between them, and helps staff keep the server safe.\n\nThis is a pretend club, and you’re both a player and a moderator. Start with </scrim create> or </team create>. Type / to see the rest.',
+        text: 'Fury is the Discord bot I built to run my school’s esports club. It sets up teams, books practice matches between them (players call those scrims), and helps staff keep the server safe.\n\nThis is a pretend club, and you’re both a player and a moderator. Try booking a match with </scrim create> or asking to post a picture with </attachment-request>. Type / to see the rest.',
     },
     commands: [
         { name: 'team create', description: 'Create a team.', option: { name: 'name', description: 'The name of the team.', required: true }, wait: 900, run: createTeam },

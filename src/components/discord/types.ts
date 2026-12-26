@@ -65,6 +65,8 @@ export interface MockBot {
     server: string;
     channel: string;
     topic: string;
+    /** Label of the link down to the story below the mock. */
+    notes: string;
     channels: { group: string; items: { name: string; voice?: string[] }[] }[];
     members: { group: string; people: MockAuthor[] }[];
     welcome: { title: string; text: string };

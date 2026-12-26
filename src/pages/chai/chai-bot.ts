@@ -148,6 +148,7 @@ export const chai: MockBot = {
     server: 'Chai’s Server',
     channel: 'bot-commands',
     topic: 'A mock-up. Nothing here reaches Discord or Fortnite.',
+    notes: 'How it works',
     channels: [
         { group: 'Information', items: [{ name: 'welcome' }, { name: 'announcements' }] },
         { group: 'Chai', items: [{ name: 'bot-commands' }, { name: 'item-shop' }, { name: 'locker-flex' }] },
@@ -159,7 +160,7 @@ export const chai: MockBot = {
     ],
     welcome: {
         title: 'Try Chai',
-        text: 'Chai is my Discord bot for Fortnite. Link your account and it draws your whole locker as one picture, checks the item shop and keeps track of your friends.\n\nThis is a pretend server with a pretend account. Start with </locker> or </shop view>. Type / to see the rest.',
+        text: 'Chai is my Discord bot for Fortnite. Your locker is every skin, pickaxe and emote you own. Link your account and Chai draws all of it as one picture you can send to your friends. It also checks the item shop and shows your friends list.\n\nThis is a pretend server with a pretend account. Start with </locker>, </shop view> or </friends>. Type / to see the rest.',
     },
     commands: [
         { name: 'locker', description: 'Get your Fortnite locker.', wait: 1100, run: lockerCommand },
