@@ -52,9 +52,4 @@ onBeforeUnmount(release);
 .action:active {
     transform: scale(0.96);
 }
-
-html:not(.dark) .action {
-    color: #fff;
-    background: rgb(28 28 30 / 0.88);
-}
 </style>

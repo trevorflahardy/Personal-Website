@@ -13,8 +13,11 @@ disable-model-invocation: false
 
 The large panels (sidebar, main panel, footer) are real three.js glass. `src/glass/stage.ts` draws the room and the panes in one canvas behind the page, so the look does not depend on the browser's `backdrop-filter`.
 
-- To make an element a pane, add `v-glass-pane` (options: `radius`, `bevel`). Use it only for large panels that sit directly over the room, because WebGL glass cannot refract other DOM content.
+- To make an element a pane, add `v-glass-pane` (options: `radius`, `bevel`, `sidebar`). Use it only for large panels that sit directly over the room, because WebGL glass cannot refract other DOM content.
 - Tune the look in `LIGHT` in `src/glass/stage.ts`. The room itself is `src/glass/room.ts`.
+- The colours are measured from Apple's visionOS window pictures (Human Interface Guidelines, Materials), which use this same room. By day the glass is a mid taupe slightly darker than the wall. By night it is slightly lighter than the room. Do not lighten the day glass: white text needs it.
+- Text on glass is white in both modes. Do not add dark text for light mode.
+- Pass `{ sidebar: true }` for a side panel. It is darker than the main one, as on visionOS.
 - The CSS classes below still style small and nested surfaces. They also carry the whole page when there is no usable GPU, so keep them working.
 - Add `?glass=css` or `?glass=webgl` to the address to force either one.
 - Write only `backdrop-filter`, never `-webkit-backdrop-filter`. The build adds the prefix, and a hand-written one makes it drop the standard property, which leaves Chrome and Edge with no blur.
@@ -52,7 +55,7 @@ Two paths — both already wired in `src/index.css`:
 
 ### What the pocket gives you
 
-- `background-color: rgba(0,0,0,0.22)` (dark) / `rgba(0,0,0,0.04)` (light-mode)
+- `background-color: rgba(0,0,0,0.22)` in both modes
 - `backdrop-filter: blur(6px)` — minimal; the parent already blurred
 - `inset 0 1px 2px rgba(0,0,0,0.35)` — pressed-in shadow instead of raised
 - No `::before` specular gradient — the parent owns the light

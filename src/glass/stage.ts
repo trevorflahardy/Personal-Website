@@ -1,5 +1,4 @@
 import {
-    AmbientLight,
     Color,
     Mesh,
     MeshBasicMaterial,
@@ -24,45 +23,50 @@ import type { Table } from "@/worlds/table";
 const CAMERA_DISTANCE = 1400;
 const ROOM_DEPTH = 420;
 /** Radius of the frosting, in CSS px. */
-const FROST_BLUR = 22;
+const FROST_BLUR = 34;
 const MAX_TILT = 0.016;
 /** Ceiling on drawn pixels, so 4K screens do not melt integrated graphics. */
 const MAX_PIXELS = 2560 * 1440;
 
 interface ThemeLight {
     glass: GlassLook;
-    ambient: number;
     environment: number;
     pointer: Color;
     pointerPower: number;
 }
 
+// The face matches the glass window in Apple's visionOS design guidelines, whose
+// example shows this same room by day and by night. Measured there, the day
+// glass is a mid grey that is close to the room, and the night glass is lighter
+// than the room. Text is white on both.
 const LIGHT: Record<Theme, ThemeLight> = {
-    // Pale, milky glass, dense enough for ink-coloured text.
     day: {
         glass: {
-            tint: new Color(0xfffaf2),
-            transmission: 0.5,
-            shadow: 0.55,
-            caustic: new Color(0.2, 0.18, 0.14),
+            gain: new Color(0.82, 0.77, 0.75),
+            lift: new Color(0.054, 0.052, 0.044),
+            ceiling: 0.2,
+            rim: 0.1,
+            sidebar: 0.68,
+            shadow: 0.42,
+            caustic: new Color(0.06, 0.055, 0.045),
         },
-        ambient: 2.3,
-        environment: 0.9,
+        environment: 0.45,
         pointer: new Color(0xfff4e2),
-        pointerPower: 0.55,
+        pointerPower: 0.4,
     },
-    // Smoked glass, dark enough for white text.
     night: {
         glass: {
-            tint: new Color(0xa9abb2),
-            transmission: 0.94,
-            shadow: 0.95,
-            caustic: new Color(0.075, 0.055, 0.032),
+            gain: new Color(1.04, 0.99, 0.92),
+            lift: new Color(0.036, 0.032, 0.027),
+            ceiling: 0.16,
+            rim: 0.05,
+            sidebar: 0.55,
+            shadow: 0.7,
+            caustic: new Color(0.03, 0.024, 0.016),
         },
-        ambient: 0.12,
-        environment: 1.15,
+        environment: 0.5,
         pointer: new Color(0xffe3bd),
-        pointerPower: 0.75,
+        pointerPower: 0.4,
     },
 };
 
@@ -96,14 +100,16 @@ export class GlassStage {
     private readonly camera = new PerspectiveCamera(50, 1, 100, 4000);
     private readonly room = new Room();
     private readonly panes = new Map<HTMLElement, GlassPane>();
-    private readonly ambient = new AmbientLight(0xffffff, 1);
     private readonly pointerLight = new PointLight(0xffffff, 0, 0, 0);
     private readonly sweepLight = new PointLight(0xffffff, 0, 0, 0);
     private readonly environments: Record<Theme, WebGLRenderTarget>;
     private readonly observer: ResizeObserver;
     private readonly look: GlassLook = {
-        tint: new Color(),
-        transmission: 1,
+        gain: new Color(),
+        lift: new Color(),
+        ceiling: 1,
+        rim: 0,
+        sidebar: 1,
         shadow: 0,
         caustic: new Color(),
     };
@@ -144,7 +150,7 @@ export class GlassStage {
 
         this.room.mesh.position.z = -ROOM_DEPTH;
         this.camera.position.z = CAMERA_DISTANCE;
-        this.scene.add(this.room.mesh, this.ambient, this.pointerLight, this.sweepLight);
+        this.scene.add(this.room.mesh, this.pointerLight, this.sweepLight);
 
         this.observer = new ResizeObserver(() => this.invalidate());
         this.teardown.push(
@@ -295,11 +301,13 @@ export class GlassStage {
         const lerp = (a: number, b: number) => a + (b - a) * n;
 
         this.room.mixNight = n;
-        look.tint.lerpColors(day.glass.tint, night.glass.tint, n);
+        look.gain.lerpColors(day.glass.gain, night.glass.gain, n);
+        look.lift.lerpColors(day.glass.lift, night.glass.lift, n);
         look.caustic.lerpColors(day.glass.caustic, night.glass.caustic, n);
-        look.transmission = lerp(day.glass.transmission, night.glass.transmission);
+        look.ceiling = lerp(day.glass.ceiling, night.glass.ceiling);
+        look.rim = lerp(day.glass.rim, night.glass.rim);
+        look.sidebar = lerp(day.glass.sidebar, night.glass.sidebar);
         look.shadow = lerp(day.glass.shadow, night.glass.shadow);
-        this.ambient.intensity = lerp(day.ambient, night.ambient);
 
         // Reflections cannot be blended, so they dim, swap, and come back.
         this.scene.environment = this.environments[n > 0.5 ? "night" : "day"].texture;
@@ -389,7 +397,7 @@ export class GlassStage {
 
     private addPane(el: HTMLElement, options: GlassPaneOptions) {
         const radius = options.radius ?? (parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0);
-        const pane = new GlassPane(el, Math.min(radius, 400), options.bevel ?? 18);
+        const pane = new GlassPane(el, Math.min(radius, 400), options.bevel ?? 5, options.sidebar ?? false);
         if ("glassOff" in el.dataset) pane.solid = 0;
         this.panes.set(el, pane);
         this.scene.add(pane.group);
