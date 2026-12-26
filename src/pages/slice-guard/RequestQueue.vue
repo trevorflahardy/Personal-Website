@@ -10,7 +10,7 @@ const current = computed<Ticket | undefined>(() => tickets[decisions.value.lengt
 const last = computed(() => decisions.value[decisions.value.length - 1]);
 const result = computed(() => {
     if (!last.value) return 'Somebody wants this printed. What do you say?';
-    return last.value.approved ? last.value.ticket.approved : last.value.ticket.denied;
+    return `${last.value.ticket.title}: ${last.value.approved ? last.value.ticket.approved : last.value.ticket.denied}`;
 });
 
 const decide = (approved: boolean) => {

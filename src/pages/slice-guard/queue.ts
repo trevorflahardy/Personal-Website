@@ -23,8 +23,8 @@ export const tickets: Ticket[] = [
         time: '1 h 50 min',
         plastic: '38 g',
         job: 'planter',
-        approved: 'Approved, and it’s printing now.',
-        denied: 'Denied. The succulent stays in its yogurt pot.',
+        approved: 'approved. That’s an easy one.',
+        denied: 'denied. The succulent stays in its yogurt pot.',
     },
     {
         id: 'helmet',
@@ -34,8 +34,8 @@ export const tickets: Ticket[] = [
         time: '61 h',
         plastic: '1,140 g',
         job: 'helmet',
-        approved: 'Approved. That’s one printer gone until next week.',
-        denied: 'Denied. 61 hours is far too long for a shared printer.',
+        approved: 'approved. That’s one printer gone until next week.',
+        denied: 'denied. 61 hours is far too long for a shared printer.',
     },
     {
         id: 'untitled',
@@ -44,8 +44,8 @@ export const tickets: Ticket[] = [
         file: 'untitled (3).stl',
         time: 'Unknown',
         plastic: 'Unknown',
-        approved: 'Approved, but nothing prints. An STL has never been sliced, so there’s no toolpath in it.',
-        denied: 'Denied. It needs to be sliced first, then sent as a 3MF.',
+        approved: 'approved, but nothing prints. An STL has never been sliced, so there’s no toolpath in it.',
+        denied: 'denied. It needs to be sliced first, then sent as a 3MF.',
     },
     {
         id: 'gear',
@@ -55,7 +55,7 @@ export const tickets: Ticket[] = [
         time: '55 min',
         plastic: '21 g',
         job: 'gear',
-        approved: 'Approved. The robot arm gets its gear.',
-        denied: 'Denied. The robot arm will have to wait.',
+        approved: 'approved. The robot arm gets its gear.',
+        denied: 'denied. The robot arm will have to wait.',
     },
 ];

@@ -67,7 +67,7 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
                     <div class="copy">
                         <h2>A print file already knows the answers</h2>
                         <p>How long will it take? How much plastic does it need? In a shared lab, those decide whether you can print it today. Both are buried in the file a student sends.</p>
-                        <p>So I wrote a parser that opens the file and reads them out. This boat is the real file I test it with: 35 minutes and 9.5 grams. The nozzle is following its actual path, line by line.</p>
+                        <p>So I wrote a parser that opens the file and reads them out. This boat is the real file I test it with: 35 minutes and 9.5 grams. The nozzle is following its actual path, line by line. It works in my tests, and connecting it to uploads is next.</p>
                         <p class="caption">{{ caption }}</p>
                     </div>
                 </section>
@@ -75,6 +75,7 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
                 <section class="chapter">
                     <div class="copy">
                         <h2>Your turn to run the lab</h2>
+                        <p>A preview with made-up requests. I’m still building approvals into the app.</p>
                         <RequestQueue @print="(job) => scene?.print(job)" />
                     </div>
                 </section>
@@ -89,10 +90,10 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
             </div>
             <div>
                 <h2>What’s still on the list</h2>
-                <p>Approving and denying is planned, so the queue above is a demo with made-up requests. In the app, a request is open or closed.</p>
+                <p>Approving and denying, which you just tried. For now a request in the app is open or closed.</p>
                 <p>The 3MF parser works in the tests and isn’t connected to uploads yet. A G-code parser, limits and usage statistics come after that.</p>
             </div>
-            <p class="credit">The boat is 3DBenchy, the model people use to test a printer.</p>
+            <p class="credit"><a href="https://github.com/trevorflahardy/slice-guard" target="_blank" rel="noopener">See the code on GitHub</a> The boat is 3DBenchy, the model people use to test a printer.</p>
         </section>
     </article>
 </template>
@@ -156,7 +157,8 @@ h1 + .lead { margin-top: 1.8rem; }
 }
 .facts h2 { font-size: clamp(1.7rem, 2.4vw, 2.3rem); }
 .facts p { max-width: 34rem; margin-top: 1.1rem; }
-.facts .credit { grid-column: 1 / -1; margin: 0; font-size: 1.05rem; }
+.facts .credit { grid-column: 1 / -1; max-width: none; margin: 0; font-size: 1.05rem; }
+.credit a { margin-right: 1.5rem; font-weight: 500; text-decoration: underline; text-underline-offset: 0.2em; }
 
 @media (max-aspect-ratio: 95/100) {
     .slice { font-size: 1.05rem; line-height: 1.42; }
