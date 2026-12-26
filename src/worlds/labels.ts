@@ -29,16 +29,17 @@ const end = new Vector3();
 const start = new Vector3();
 const UP = new Vector3(0, 1, 0);
 
-export function words(font: Font, text: string, size: number, material: MeshStandardMaterial) {
+/** `material` is the face, then the sides, which outline it on any background. */
+export function words(font: Font, text: string, size: number, material: MeshStandardMaterial[]) {
     const geometry = new TextGeometry(text, {
         font,
         size,
-        depth: size * 0.16,
+        depth: size * 0.14,
         curveSegments: 5,
         bevelEnabled: true,
-        bevelThickness: size * 0.025,
-        bevelSize: size * 0.014,
-        bevelSegments: 2,
+        bevelThickness: size * 0.05,
+        bevelSize: size * 0.055,
+        bevelSegments: 1,
     });
     geometry.center();
     const mesh = new Mesh(geometry, material);
@@ -60,12 +61,12 @@ export class Callout {
         readonly spec: CalloutSpec,
         readonly part: Object3D,
         font: Font,
-        ink: MeshStandardMaterial,
+        ink: MeshStandardMaterial[],
         accent: MeshStandardMaterial,
     ) {
-        this.label = words(font, spec.text, 0.21, ink);
-        this.line = new Mesh(new CylinderGeometry(0.009, 0.009, 1, 6), accent);
-        this.ring = new Mesh(new TorusGeometry(0.07, 0.014, 8, 28), accent);
+        this.label = words(font, spec.text, 0.42, ink);
+        this.line = new Mesh(new CylinderGeometry(0.018, 0.018, 1, 6), accent);
+        this.ring = new Mesh(new TorusGeometry(0.13, 0.028, 8, 28), accent);
         this.offset = new Vector3(...(spec.at ?? [0, 0, 0]));
         this.group.add(this.label, this.line, this.ring);
 
@@ -86,8 +87,8 @@ export class Callout {
         });
     }
 
-    /** `shown` is 0 to 1. `yaw` is undone, so the words always face the visitor. */
-    update(world: Object3D, shown: number, yaw: number, time: number) {
+    /** `shown` is 0 to 1. `yaw` and `pitch` turn the words to face the visitor. */
+    update(world: Object3D, shown: number, yaw: number, pitch: number, time: number) {
         this.group.visible = shown > 0.01;
         for (const { material, base } of this.glow) {
             material.emissiveIntensity = base + this.lit * shown * (0.15 + 0.07 * Math.sin(time * 3.4));
@@ -96,7 +97,7 @@ export class Callout {
         const [x, y, z] = this.spec.float;
         start.set(x, y + Math.sin(time * 1.1 + x) * 0.025, z);
         this.label.position.copy(start);
-        this.label.rotation.y = -yaw;
+        this.label.rotation.set(-pitch * 0.75, yaw, 0, "YXZ");
         this.label.scale.setScalar(shown * (1 + this.lit * 0.08));
 
         this.part.updateWorldMatrix(true, false);
@@ -104,10 +105,10 @@ export class Callout {
         this.part.localToWorld(end);
         world.worldToLocal(end);
         this.ring.position.copy(end);
-        this.ring.rotation.y = -yaw;
+        this.ring.rotation.set(-pitch * 0.75, yaw, 0, "YXZ");
         this.ring.scale.setScalar(shown * (1 + this.lit * 0.25));
 
-        start.y -= 0.19;
+        start.y -= 0.36;
         const length = start.distanceTo(end) * shown;
         end.sub(start).normalize();
         this.line.quaternion.setFromUnitVectors(UP, end);

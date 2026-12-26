@@ -32,9 +32,10 @@ const OVERSCAN = 1.06;
 
 const vertexShader = /* glsl */ `
     varying vec2 vUv;
+    varying vec4 vClip;
     void main() {
         vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vClip = gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
     }
 `;
 
@@ -43,31 +44,42 @@ const fragmentShader = /* glsl */ `
     uniform sampler2D night;
     uniform float mixNight;
     uniform vec2 cover;
-    uniform vec2 anchor;
-    uniform float zoom;
-    uniform float lean;
+    uniform sampler2D town;
+    uniform float townMix;
+    uniform float townSoft;
     varying vec2 vUv;
+    varying vec4 vClip;
 
-    vec3 room(vec2 uv, float blur) {
-        return mix(texture2D(day, uv, blur).rgb, texture2D(night, uv, blur).rgb, mixNight);
+    // The same curve as three.js's NeutralToneMapping, for the town only.
+    vec3 neutral(vec3 color) {
+        float x = min(color.r, min(color.g, color.b));
+        color -= x < 0.08 ? x - 6.25 * x * x : 0.04;
+        float peak = max(color.r, max(color.g, color.b));
+        if (peak < 0.76) return color;
+        float next = 1.0 - 0.0576 / (peak - 0.52);
+        color *= next / peak;
+        return mix(vec3(next), color, 1.0 / (0.15 * (peak - next) + 1.0));
+    }
+
+    // The scene on the coffee table. Its near and far edges fall out of focus,
+    // which is what makes a photo of a town look like a model.
+    vec3 table(vec2 uv) {
+        float soft = townSoft * (smoothstep(0.1, 0.55, uv.y - 0.42) + smoothstep(0.12, 0.5, 0.42 - uv.y));
+        vec3 sum = texture2D(town, uv).rgb;
+        if (soft < 0.01) return neutral(sum);
+        sum = texture2D(town, uv, soft * 2.2).rgb;
+        for (int i = 0; i < 12; i++) {
+            float a = float(i) * 2.399963;
+            vec2 at = vec2(cos(a), sin(a)) * sqrt(float(i) + 1.0) * 0.0019 * soft;
+            sum += texture2D(town, uv + at * vec2(1.0, 1.6), soft * 2.0).rgb;
+        }
+        return neutral(sum / 13.0);
     }
 
     void main() {
-        vec2 uv = (vUv - 0.5) * cover / zoom + anchor;
-        vec3 color = room(uv, 0.0);
-
-        // Leaned in to the table, the far side of the room falls out of focus.
-        float soft = lean * smoothstep(0.27, 0.46, uv.y);
-        if (soft > 0.01) {
-            vec3 sum = room(uv, soft * 3.0);
-            for (int i = 0; i < 12; i++) {
-                float a = float(i) * 2.399963;
-                vec2 at = vec2(cos(a), sin(a)) * sqrt(float(i) + 1.0) * 0.0021 * soft;
-                sum += room(uv + at * vec2(1.0, 1.777), soft * 2.6);
-            }
-            // By day it also dims, so the lettering stands clear of it.
-            color = sum / 13.0 * (1.0 - 0.5 * soft * (1.0 - mixNight));
-        }
+        vec2 uv = (vUv - 0.5) * cover + 0.5;
+        vec3 color = mix(texture2D(day, uv).rgb, texture2D(night, uv).rgb, mixNight);
+        if (townMix > 0.0) color = mix(color, table(vClip.xy / vClip.w * 0.5 + 0.5), townMix);
 
         // Vignette: settles the eye on the panes.
         float r = length((vUv - vec2(0.5, 0.6)) / vec2(1.2, 0.9));
@@ -100,9 +112,9 @@ export class Room {
                     night: { value: blank },
                     mixNight: { value: 0 },
                     cover: { value: new Vector2(1, 1) },
-                    anchor: { value: new Vector2(0.5, 0.5) },
-                    zoom: { value: 1 },
-                    lean: { value: 0 },
+                    town: { value: blank },
+                    townMix: { value: 0 },
+                    townSoft: { value: 0 },
                 },
             }),
         );
@@ -127,37 +139,20 @@ export class Room {
         this.mesh.material.uniforms.mixNight.value = value;
     }
 
-    /** Size of the whole picture on a screen this large, before any zoom. */
-    picture(width: number, height: number) {
-        const cover = this.mesh.material.uniforms.cover.value;
-        return { width: (width * OVERSCAN) / cover.x, height: (height * OVERSCAN) / cover.y };
-    }
-
-    /**
-     * Moves in on part of the picture. `u` and `v` say which point, from its
-     * top left, lands in the middle of the screen. Edges never come into view.
-     */
-    focus({ lean, zoom, u, v }: { lean: number; zoom: number; u: number; v: number }) {
+    /** Fades from the picture to the scene on the coffee table. */
+    show(town: { texture: Texture; mix: number; soft: number } | null) {
         const { uniforms } = this.mesh.material;
-        const cover = uniforms.cover.value;
-        const inside = (at: number, half: number) => Math.min(1 - half, Math.max(half, at));
-        uniforms.lean.value = lean;
-        uniforms.zoom.value = zoom;
-        uniforms.anchor.value.set(inside(u, cover.x / zoom / 2), 1 - inside(v, cover.y / zoom / 2));
+        if (town) uniforms.town.value = town.texture;
+        uniforms.townMix.value = town?.mix ?? 0;
+        uniforms.townSoft.value = town?.soft ?? 0;
     }
 
-    /** Where the picture is now. `x` and `y` are its drift on screen, in pixels. */
+    /** Where the picture sits. `x` and `y` are its drift on screen, in pixels. */
     view(width: number, height: number, x: number, y: number): RoomView {
-        const { anchor, zoom } = this.mesh.material.uniforms;
-        const picture = this.picture(width, height);
-        const w = picture.width * zoom.value;
-        const h = picture.height * zoom.value;
-        return {
-            left: width / 2 + x - anchor.value.x * w,
-            top: height / 2 + y - (1 - anchor.value.y) * h,
-            width: w,
-            height: h,
-        };
+        const cover = this.mesh.material.uniforms.cover.value;
+        const w = (width * OVERSCAN) / cover.x;
+        const h = (height * OVERSCAN) / cover.y;
+        return { left: (width - w) / 2 + x, top: (height - h) / 2 + y, width: w, height: h };
     }
 
     /** Sizes the backdrop to fill a view of this width and height. */

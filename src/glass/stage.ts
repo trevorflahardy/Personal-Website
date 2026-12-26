@@ -66,8 +66,6 @@ const LIGHT: Record<Theme, ThemeLight> = {
     },
 };
 
-const WHOLE_ROOM = { lean: 0, zoom: 1, u: 0.5, v: 0.5 };
-
 export interface StageOptions {
     canvas: HTMLCanvasElement;
     theme: Theme;
@@ -279,16 +277,14 @@ export class GlassStage {
         const worlds = this.table;
         if (worlds) {
             if (worlds.update(now, dt, smooth(clamp01(this.night)), this.scene.environment)) moving = true;
-            this.room.focus(worlds.framing(width, height, this.room.picture(width, height)));
-        } else {
-            this.room.focus(WHOLE_ROOM);
+            if (worlds.mix > 0) {
+                const near = CAMERA_DISTANCE / (CAMERA_DISTANCE + ROOM_DEPTH);
+                const { x, y } = this.room.mesh.position;
+                worlds.render(this.room.view(width, height, x * near, -y * near), width, height);
+            }
         }
+        this.room.show(worlds);
         this.renderer.render(this.scene, this.camera);
-        if (worlds?.visible) {
-            const near = CAMERA_DISTANCE / (CAMERA_DISTANCE + ROOM_DEPTH);
-            const { x, y } = this.room.mesh.position;
-            worlds.render(this.room.view(width, height, x * near, -y * near), width, height);
-        }
         return moving;
     }
 

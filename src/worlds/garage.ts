@@ -13,10 +13,10 @@ const ENGINE_RING = 0.75;
 export class Garage extends World {
     readonly lamps: [Vector3, Vector3] = [new Vector3(-1.2, 2.0, -1.1), new Vector3(2.0, 2.0, -1.1)];
     protected readonly title = "Cars";
-    protected readonly titleAt: [number, number, number] = [-1.35, 3.05, -1.6];
+    protected readonly titleAt: [number, number, number] = [0.2, 5.3, -1.2];
     protected readonly callouts = [
-        { text: "Engine out", part: "engine", at: [0, 0.32, 0.12], float: [1.1, 3.0, -0.9], from: -0.05 },
-        { text: "Tools", part: "chest", at: [0, 0.6, 0.32], float: [3.6, 2.95, -0.9], from: -0.09 },
+        { text: "Engine out", part: "engine", at: [0, 0.32, 0.12], float: [1.2, 3.7, -0.6], from: -0.05 },
+        { text: "Tools", part: "chest", at: [0, 0.6, 0.32], float: [4.1, 3.1, -0.4], from: -0.09 },
     ] as World["callouts"];
 
     private readonly car = this.part("car");

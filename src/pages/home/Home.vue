@@ -132,7 +132,7 @@ html:not(.dark) .still-night {
         opacity 260ms ease;
 }
 
-/* Clears the way while the board swings up past it. */
+/* Clears the way while the camera flies. */
 .window--away {
     opacity: 0;
     pointer-events: none;

@@ -1,23 +1,22 @@
 import {
-    CanvasTexture,
     Color,
     DirectionalLight,
     Group,
+    HalfFloatType,
     HemisphereLight,
-    Mesh,
-    MeshBasicMaterial,
+    LinearFilter,
+    LinearMipmapLinearFilter,
+    MathUtils,
     MeshStandardMaterial,
-    NeutralToneMapping,
-    NoToneMapping,
     PCFShadowMap,
     PerspectiveCamera,
-    PlaneGeometry,
     PointLight,
     Raycaster,
     Scene,
-    ShadowMaterial,
     Texture,
     Vector2,
+    Vector3,
+    WebGLRenderTarget,
     type WebGLRenderer,
 } from "three";
 import { FontLoader, type Font, type FontData } from "three/addons/loaders/FontLoader.js";
@@ -28,65 +27,72 @@ import { Court } from "./court";
 import { approach, clamp01, lerp, ramp } from "./ease";
 import { Garage } from "./garage";
 import { Gym } from "./gym";
+import { PHOTO, RoomModel, TABLE } from "./room";
 import { table, WORLD_KEYS, type WorldKey } from "./state";
+import { Town } from "./town";
+import { Weather } from "./weather";
 import type { World } from "./world";
 
-// The coffee table, matched to the picture of the room. It is a scene of its
-// own with its own camera, drawn on the glass stage's canvas after the glass.
+// The coffee table and the town on it. The visitor starts in their chair, seeing
+// the room exactly as pictured, then stands up and looks down over the table.
+// All of it is drawn to a texture that the glass stage uses as its backdrop, so
+// the glass bends the town like anything else behind it.
 
-/** How the room picture was taken, in metres. Shared with the room renders. */
-const PHOTO = {
-    eye: 0.99,
-    /** Focal length over picture width, for an 81.5 degree view. */
-    focal: 0.5 / Math.tan((81.5 / 2) * (Math.PI / 180)),
-    horizon: 0.455,
-    tableTop: 0.38,
-    tableX: -0.02,
-    tableFront: -1.775,
+/** Room metres to one metre in town. */
+const SCALE = 0.0176;
+/** Middle of each stop's plot, in town. The plots are 9.2 by 4.7. */
+const PLOTS: Record<WorldKey, Vector3> = {
+    garage: new Vector3(-19, 0.2, 2.4),
+    gym: new Vector3(0, 0.2, 2.4),
+    court: new Vector3(19, 0.2, 2.4),
 };
-/** Room metres to one metre inside a world. */
-const SCALE = 0.135;
-const DEPTH = 4.7;
-const WORLD_WIDTH = 9.2;
-const CENTRE_Z = PHOTO.tableFront - (DEPTH / 2) * SCALE;
-/** Where the middle of a world falls in the picture, from its top left. */
-const FOCUS = {
-    u: 0.5 + (PHOTO.tableX / -CENTRE_Z) * PHOTO.focal,
-    v: PHOTO.horizon + ((PHOTO.eye - PHOTO.tableTop) / -CENTRE_Z) * PHOTO.focal * (16 / 9),
-};
-
 const MAKERS = { garage: Garage, gym: Gym, court: Court };
+const LAST = WORLD_KEYS.length;
+/** Focal length over screen height, for a 34 degree view from above. */
+const LENS = 0.5 / Math.tan((17 * Math.PI) / 180);
 
-export interface Framing {
-    /** 0 is the whole room and 1 is leaned in to the table. */
-    lean: number;
-    zoom: number;
-    /** Picture position that sits at the middle of the screen. */
-    u: number;
-    v: number;
+interface Shot {
+    /** What it looks at, in town metres. */
+    x: number;
+    y: number;
+    z: number;
+    /** Town metres across the screen at that point. */
+    across: number;
+    /** How far down it looks, in radians. */
+    pitch: number;
 }
 
 export class Table {
     private readonly scene = new Scene();
     private readonly camera = new PerspectiveCamera();
     private readonly board = new Group();
+    private readonly room: RoomModel;
+    private readonly weather = new Weather();
+    private town: Town | null = null;
     private readonly worlds: Partial<Record<WorldKey, World>> = {};
-    private readonly loading: Partial<Record<WorldKey, Promise<void>>> = {};
     private readonly loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    private readonly sky = new HemisphereLight(0xffffff, 0xb59a7d, 1);
+    private readonly sky = new HemisphereLight(0xffffff, 0xa89a80, 1);
     private readonly key = new DirectionalLight(0xffffff, 1);
-    private readonly lamps = [new PointLight(0xffd9a0, 0, 1.2, 2), new PointLight(0xffd9a0, 0, 1.2, 2)];
+    private readonly lamps = [new PointLight(0xffd9a0, 0, 0.16, 1.6), new PointLight(0xffd9a0, 0, 0.16, 1.6)];
     private readonly text = new MeshStandardMaterial({ color: 0xfff1d8, emissive: 0xffe9c4, roughness: 0.42 });
+    private readonly edge = new MeshStandardMaterial({ color: 0x3a2417, roughness: 0.6 });
     private readonly accent = new MeshStandardMaterial({ color: 0xf0a02c, emissive: 0xf0a02c, emissiveIntensity: 0.5, roughness: 0.4 });
-    private readonly contact: Mesh<PlaneGeometry, MeshBasicMaterial>;
-    private readonly shade: Mesh<PlaneGeometry, ShadowMaterial>;
+    private readonly target = new WebGLRenderTarget(1, 1, {
+        type: HalfFloatType,
+        samples: 4,
+        generateMipmaps: true,
+        minFilter: LinearMipmapLinearFilter,
+        magFilter: LinearFilter,
+    });
     private readonly raycaster = new Raycaster();
-    private font: Promise<Font> | null = null;
     private readonly cursor = new Vector2();
     private cursorMoved = false;
+    private started = false;
     private yaw = 0;
     private progress = 0;
+    private growth = 0;
     private disposed = false;
+    private readonly size = new Vector2();
 
     constructor(
         private readonly renderer: WebGLRenderer,
@@ -94,179 +100,223 @@ export class Table {
         private readonly wake: () => void,
     ) {
         this.camera.matrixAutoUpdate = false;
-        this.camera.position.set(0, PHOTO.eye, 0);
-        this.camera.updateMatrix();
-        this.camera.updateMatrixWorld();
-
-        this.board.position.set(PHOTO.tableX, PHOTO.tableTop, CENTRE_Z);
+        this.room = new RoomModel(wake);
+        this.board.position.copy(TABLE).y += 1.7 * SCALE;
         this.board.scale.setScalar(SCALE);
-        this.lamps.forEach((lamp) => this.board.add(lamp));
+        this.board.add(this.weather.group, ...this.lamps);
 
         const { key } = this;
         key.castShadow = true;
-        key.shadow.mapSize.set(1536, 1536);
-        key.shadow.radius = 5;
-        key.shadow.bias = -0.0004;
-        key.shadow.normalBias = 0.004;
-        const view = key.shadow.camera;
-        view.left = view.bottom = -0.85;
-        view.right = view.top = 0.85;
-        view.near = 0.2;
-        view.far = 4;
-        key.target.position.set(PHOTO.tableX, PHOTO.tableTop, CENTRE_Z);
-
-        const plane = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-        this.contact = new Mesh(plane, new MeshBasicMaterial({ map: softBox(), transparent: true, depthWrite: false, toneMapped: false }));
-        this.contact.position.set(PHOTO.tableX, PHOTO.tableTop + 0.001, CENTRE_Z);
-        this.shade = new Mesh(plane, new ShadowMaterial({ transparent: true, depthWrite: false }));
-        this.shade.receiveShadow = true;
-        // Only as large as the tabletop, so no shadow lands in mid-air.
-        this.shade.position.set(PHOTO.tableX, PHOTO.tableTop + 0.0015, PHOTO.tableFront - 0.26);
-        this.shade.scale.set(1.5, 1, 0.52);
-        this.scene.add(this.board, this.sky, key, key.target, this.contact, this.shade);
+        key.shadow.mapSize.set(2048, 2048);
+        key.shadow.radius = 3;
+        key.shadow.bias = -0.0006;
+        key.shadow.normalBias = 0.0012;
+        this.scene.add(this.room.group, this.board, this.sky, key, key.target);
     }
 
-    /** Leans in as the first world arrives and sits back after the last. */
-    framing(width: number, height: number, picture: { width: number; height: number }): Framing {
-        const p = this.progress;
-        const lean = ramp(p, 0.08, 0.72) * (1 - ramp(p, WORLD_KEYS.length + 0.3, WORLD_KEYS.length + 0.9));
-        const narrow = width < 900;
-        const actual = (WORLD_WIDTH * SCALE * PHOTO.focal * picture.width) / -CENTRE_Z;
-        // A phone is too narrow for a whole world, so it pans across it instead.
-        const wanted = narrow ? Math.max(width * 1.02, Math.min(height * 0.78, width * 1.5)) : Math.min(width * 0.74, height * 1.18);
-        const zoom = lerp(1, Math.min(2.4, Math.max(1, wanted / actual)), lean);
-        const overflow = Math.max(0, wanted - width) / wanted;
-        const pan = narrow ? Math.sin(p * Math.PI * 2) * -0.5 * overflow : 0;
-        const u = FOCUS.u + (pan * actual) / picture.width;
-        const y = narrow ? 0.7 : 0.735;
-        return {
-            lean,
-            zoom,
-            u: lerp(0.5, u, lean),
-            v: lerp(0.5, FOCUS.v - ((y - 0.5) * height) / (picture.height * zoom), lean),
-        };
-    }
-
-    /** Fetches the worlds near the visitor, closest first. */
-    private fetch(key: WorldKey) {
-        this.font ??= fetch("/worlds/gabarito.json")
-            .then((response) => response.json() as Promise<FontData>)
-            .then((data) => new FontLoader().parse(data));
-        this.loading[key] ??= Promise.all([this.loader.loadAsync(`/worlds/${key}.glb`), this.font])
-            .then(async ([gltf, font]) => {
-                const world = new MAKERS[key](gltf.scene);
-                world.addWords(font, { text: this.text, accent: this.accent });
-                if (this.disposed) return world.dispose();
-                // Compile while hidden, so its first frame does not stall.
-                world.root.visible = false;
+    /** Everything on the table, in one go: the town needs all of it. */
+    private async load() {
+        const model = (name: string) => this.loader.loadAsync(`/worlds/${name}.glb`);
+        try {
+            const [town, traffic, people, shells, font, ...worlds] = await Promise.all([
+                model("town"),
+                model("traffic"),
+                model("people"),
+                model("shells"),
+                fetch("/worlds/gabarito.json")
+                    .then((response) => response.json() as Promise<FontData>)
+                    .then((data): Font => new FontLoader().parse(data)),
+                ...WORLD_KEYS.map(model),
+            ]);
+            if (this.disposed) return;
+            const place = new Town(town, traffic, people);
+            this.board.add(place.group);
+            place.light(shells.scene);
+            const made = WORLD_KEYS.map((key, i) => {
+                const world = new MAKERS[key](worlds[i].scene);
+                world.addWords(font, { text: [this.text, this.edge], accent: this.accent });
+                const shell = shells.scene.getObjectByName(`${key}_shell`);
+                if (shell) world.cover(shell);
+                world.root.position.copy(PLOTS[key]);
                 this.board.add(world.root);
-                await this.renderer.compileAsync(world.root, this.camera, this.scene);
-                this.worlds[key] = world;
-                this.wake();
-            })
-            .catch((error) => console.warn(`The ${key} could not load.`, error));
+                return [key, world] as const;
+            });
+            // Compile everything now, so the first look does not stall.
+            await this.renderer.compileAsync(this.scene, this.camera);
+            if (this.disposed) return;
+            this.town = place;
+            made.forEach(([key, world]) => (this.worlds[key] = world));
+            this.wake();
+        } catch (error) {
+            console.warn("The town could not load.", error);
+        }
     }
 
-    /** True once there is something on the table to draw. */
-    get visible() {
-        return this.progress > 0.02 && this.progress < WORLD_KEYS.length + 0.6;
+    /** How much of the backdrop is this scene, not the picture of the room. */
+    get mix() {
+        const p = this.progress;
+        return ramp(p, 0.01, 0.1) * (1 - ramp(p, LAST + 0.88, LAST + 0.98));
+    }
+
+    get texture() {
+        return this.target.texture;
+    }
+
+    /** How strongly the edges fall out of focus, as they do with small things. */
+    get soft() {
+        return ramp(this.progress, 0.2, 0.7) * (1 - ramp(this.progress, LAST + 0.3, LAST + 0.8));
     }
 
     /** Moves everything on by one frame. Returns true while it needs more. */
     update(now: number, dt: number, night: number, environment: Texture | null): boolean {
-        const time = now / 1000;
+        const time = this.still ? 20 : now / 1000;
+        const step = this.still ? 0 : dt;
         const target = this.still ? Math.round(table.progress) : table.progress;
-        this.progress = this.still ? target : approach(this.progress, target, 11, dt);
+        this.progress = this.still ? target : approach(this.progress, target, 9, dt);
         const p = this.progress;
-        const nearest = Math.min(WORLD_KEYS.length, Math.max(1, Math.round(p)));
-        this.fetch(WORLD_KEYS[nearest - 1]);
-        if (p > 0.6) WORLD_KEYS.forEach((key) => this.fetch(key));
-
+        if (!this.started) {
+            this.started = true;
+            this.load();
+        }
         this.yaw = this.still ? table.yaw : approach(this.yaw, table.yaw, 8, dt);
+
+        const settling = Math.abs(target - p) > 0.0004 || Math.abs(table.yaw - this.yaw) > 0.001;
+        if (this.mix <= 0) return settling;
+
+        // The town waits until it has loaded, then grows as the visitor stands.
+        const wanted = this.town ? ramp(p, 0.16, 0.74) * (1 - ramp(p, LAST + 0.36, LAST + 0.84)) : 0;
+        this.growth = this.still ? wanted : approach(this.growth, wanted, 14, dt);
+        this.town?.update(time, step, this.growth, night);
+        this.weather.update(time, p, ramp(this.growth, 0.75, 1), night);
+        this.room.night = night;
         this.light(night, environment);
         this.pick();
 
-        let moving = Math.abs(target - p) > 0.0004 || Math.abs(table.yaw - this.yaw) > 0.001;
-        let lift = 0;
-        let size = 0;
+        const pitch = this.shot(1).pitch;
         WORLD_KEYS.forEach((key, i) => {
             const world = this.worlds[key];
             if (!world) return;
-            const w = p - (i + 1);
-            const first = i === 0;
-            const last = i === WORLD_KEYS.length - 1;
-            // Worlds are the two faces of one board, which turns over between them.
-            const arrive = first ? 1 : ramp(w, -0.6, -0.4);
-            const leave = last ? 0 : ramp(w, 0.4, 0.6);
-            const shown = (arrive >= 0.5 || first) && leave < 0.5 && Math.abs(w) < 0.95;
-            world.root.visible = shown;
-            if (!shown) return;
-            const turn = leave > 0 ? leave * Math.PI : (arrive - 1) * Math.PI;
-            const grow = first && w < 0 ? ramp(w, -0.72, -0.42) : last && w > 0 ? 1 - ramp(w, 0.34, 0.56) : 1;
-            lift = Math.abs(Math.sin(turn)) * (DEPTH / 2) * SCALE;
-            size = grow;
-            world.root.rotation.set(turn, this.yaw * (1 - Math.abs(Math.sin(turn))), 0, "XYZ");
-            world.root.scale.setScalar(Math.max(grow, 0.001));
-            world.lamps.forEach((at, n) => {
-                this.lamps[n].position.copy(at);
-                this.lamps[n].intensity = world.lampPower * lerp(0.02, 0.32, night) * ramp(Math.abs(w), 0.3, 0.12);
-            });
-            const live = world.update(
-                { w: this.still ? Math.round(w) : w, time: this.still ? 0 : time, dt, night, hold: table.hold, presses: table.presses, pointer: table.pointer },
+            const w = this.still ? p - (i + 1) : MathUtils.clamp(p - (i + 1), -1, 1);
+            const size = ramp(this.growth, 0.55, 0.9);
+            world.root.visible = size > 0.01;
+            world.root.scale.setScalar(Math.max(size, 0.001));
+            if (!world.root.visible) return;
+            world.update(
+                { w, time, dt: step, night, hold: table.hold, presses: table.presses, pointer: table.pointer },
                 this.yaw,
+                pitch,
             );
-            // Floating words drift, so a world in view keeps drawing.
-            moving ||= !this.still && (live || Math.abs(w) < 0.3);
+            const near = ramp(Math.abs(w), 0.4, 0.15);
+            if (near <= 0) return;
+            world.lamps.forEach((at, n) => {
+                this.lamps[n].position.copy(at).add(PLOTS[key]);
+                this.lamps[n].intensity = world.lampPower * night * near * 0.012;
+            });
         });
-        this.board.position.y = PHOTO.tableTop + lift + 0.022 * size;
-        const spread = 1 - lift * 1.6;
-        this.contact.scale.set(WORLD_WIDTH * SCALE * 1.16 * size + 0.001, 1, DEPTH * SCALE * 1.25 * spread * size + 0.001);
-        this.contact.material.opacity = size * spread * lerp(0.6, 0.85, night);
-        this.contact.visible = this.shade.visible = size > 0.02;
-        return moving;
+        // Someone is always walking or driving, so the town keeps drawing.
+        return settling || !this.still;
     }
 
     private light(night: number, environment: Texture | null) {
         const { sky, key } = this;
+        const gloom = this.weather.gloom;
         this.scene.environment = environment;
-        this.scene.environmentIntensity = lerp(0.55, 0.32, night);
-        sky.intensity = lerp(1.5, 0.42, night);
-        sky.color.set(0xffffff).lerp(NIGHT_SKY, night);
-        // By day light falls from the window on the right. At night it is the lamp.
-        key.color.set(0xfff3e0).lerp(LAMP, night);
-        key.intensity = lerp(2.5, 1.7, night);
-        key.position.set(lerp(1.05, 1.5, night), lerp(1.75, 1.35, night), CENTRE_Z + lerp(0.95, 0.6, night));
-        this.shade.material.opacity = lerp(0.3, 0.45, night);
-        this.text.emissiveIntensity = lerp(0.3, 0.55, night);
+        this.scene.environmentIntensity = lerp(0.42, 0.22, night);
+        sky.intensity = lerp(lerp(1.45, 1.3, gloom), 0.95, night);
+        sky.color.set(0xffffff).lerp(OVERCAST, gloom).lerp(NIGHT_SKY, night);
+        // By day light falls from the window on the right. At night it is the moon.
+        key.color.set(0xfff0d8).lerp(OVERCAST, gloom * 0.7).lerp(MOON, night);
+        key.intensity = lerp(lerp(2.9, 1.5, gloom), 1.35, night);
+        this.text.emissiveIntensity = lerp(0.4, 0.6, night);
     }
 
-    /** Draws over the finished glass, lined up with the picture of the room. */
+    /** Where the camera is along its flight, for this scroll position. */
+    private shot(aspect: number): Shot {
+        const p = this.progress;
+        const tall = clamp01((1.15 - aspect) / 0.5);
+        const whole: Shot = { x: 0, y: 0, z: 0.5, across: lerp(104, 64, tall), pitch: 0.74 };
+        const from = Math.min(LAST, Math.max(1, Math.floor(p)));
+        const to = Math.min(LAST, from + 1);
+        const t = clamp01(p - from);
+        const glide = ramp(t, 0.12, 0.88);
+        const rise = Math.sin(Math.PI * glide) ** 2;
+        const a = PLOTS[WORLD_KEYS[from - 1]];
+        const b = PLOTS[WORLD_KEYS[to - 1]];
+        const near: Shot = {
+            x: lerp(a.x, b.x, glide),
+            y: 1.2,
+            z: a.z - 0.4,
+            across: lerp(23, 11.5, tall) + rise * lerp(20, 12, tall),
+            pitch: 0.53 + rise * 0.16,
+        };
+        const away = (1 - ramp(p, 0.42, 0.98)) + ramp(p, LAST + 0.02, LAST + 0.5);
+        const mix = (from: number, to: number) => lerp(from, to, away);
+        return {
+            x: mix(near.x, whole.x),
+            y: mix(near.y, whole.y),
+            z: mix(near.z, whole.z),
+            // Zooming feels even when it multiplies.
+            across: Math.exp(mix(Math.log(near.across), Math.log(whole.across))),
+            pitch: mix(near.pitch, whole.pitch),
+        };
+    }
+
+    /** Draws the town for the backdrop, starting from the picture's own view. */
     render(view: RoomView, width: number, height: number) {
-        const near = 0.05;
-        const far = 12;
-        const f = PHOTO.focal * view.width;
-        const x = view.left + view.width * 0.5;
-        const y = view.top + view.height * PHOTO.horizon;
-        const { camera, renderer } = this;
+        const { camera, renderer, target } = this;
+        const p = this.progress;
+        const seated = 1 - ramp(p, 0.02, 0.56) * (1 - ramp(p, LAST + 0.42, LAST + 0.96));
+        const shot = this.shot(width / height);
+        const narrow = width / height < 0.8;
+
+        // Standing: orbit the point of interest.
+        const focal = LENS * height;
+        const distance = (shot.across * SCALE * focal) / width;
+        eye.set(0, Math.sin(shot.pitch), Math.cos(shot.pitch)).multiplyScalar(distance);
+        eye.applyAxisAngle(UP, this.yaw);
+        look.set(shot.x, shot.y, shot.z).multiplyScalar(SCALE).add(this.board.position);
+        eye.add(look);
+
+        // Seated: exactly where the picture was taken, looking level.
+        eye.lerp(SEAT, seated);
+        camera.position.copy(eye);
+        camera.rotation.set(-shot.pitch * (1 - seated), this.yaw * (1 - seated), 0, "YXZ");
+        camera.updateMatrix();
+        camera.updateMatrixWorld();
+
+        const near = 0.03;
+        const f = lerp(focal, PHOTO.focal * view.width, seated);
+        const x = lerp(width * (narrow ? 0.5 : 0.53), view.left + view.width * 0.5, seated);
+        const y = lerp(height * (narrow ? 0.66 : 0.6), view.top + view.height * PHOTO.horizon, seated);
         camera.projectionMatrix.makePerspective(
             (-x / f) * near,
             ((width - x) / f) * near,
             (y / f) * near,
             (-(height - y) / f) * near,
             near,
-            far,
+            14,
         );
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 
+        // Shadows are sharpest on what is in view.
+        const { key } = this;
+        const reach = Math.min(0.95, Math.max(0.24, shot.across * SCALE * 0.75));
+        key.target.position.copy(look);
+        key.position.copy(look).add(SUN);
+        const box = key.shadow.camera;
+        box.left = box.bottom = -reach;
+        box.right = box.top = reach;
+        box.near = 0.2;
+        box.far = 3;
+        box.updateProjectionMatrix();
+
+        renderer.getDrawingBufferSize(this.size);
+        if (target.width !== this.size.x || target.height !== this.size.y) target.setSize(this.size.x, this.size.y);
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = PCFShadowMap;
-        renderer.toneMapping = NeutralToneMapping;
-        renderer.toneMappingExposure = 1.05;
-        renderer.autoClear = false;
-        renderer.clearDepth();
+        renderer.setRenderTarget(target);
         renderer.render(this.scene, camera);
-        renderer.autoClear = true;
-        renderer.toneMapping = NoToneMapping;
+        renderer.setRenderTarget(null);
         renderer.shadowMap.enabled = false;
     }
 
@@ -289,33 +339,22 @@ export class Table {
     dispose() {
         this.disposed = true;
         Object.values(this.worlds).forEach((world) => world.dispose());
-        this.contact.geometry.dispose();
-        this.contact.material.map?.dispose();
-        this.contact.material.dispose();
-        this.shade.material.dispose();
+        this.town?.dispose();
+        this.weather.dispose();
+        this.room.dispose();
+        this.target.dispose();
         this.text.dispose();
+        this.edge.dispose();
         this.accent.dispose();
         this.key.shadow.map?.dispose();
     }
 }
 
-const NIGHT_SKY = new Color(0x8ea2d8);
-const LAMP = new Color(0xffb872);
-
-/** A soft dark rectangle, for the shade right under the board. */
-function softBox() {
-    const canvas = document.createElement("canvas");
-    canvas.width = 128;
-    canvas.height = 64;
-    const context = canvas.getContext("2d")!;
-    const image = context.createImageData(128, 64);
-    for (let y = 0; y < 64; y++) {
-        for (let x = 0; x < 128; x++) {
-            const edge = (v: number, soft: number) => ramp(Math.min(v, 1 - v), 0, soft);
-            image.data[(y * 128 + x) * 4 + 3] = 235 * clamp01(edge(x / 127, 0.12) * edge(y / 63, 0.18));
-        }
-    }
-    context.putImageData(image, 0, 0);
-    return new CanvasTexture(canvas);
-}
-
+const UP = new Vector3(0, 1, 0);
+const SEAT = new Vector3(0, PHOTO.eye, 0);
+const SUN = new Vector3(0.75, 1.25, 0.6);
+const NIGHT_SKY = new Color(0x6f86cf);
+const MOON = new Color(0xa9bcff);
+const OVERCAST = new Color(0xc3cdd9);
+const eye = new Vector3();
+const look = new Vector3();

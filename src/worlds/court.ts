@@ -19,10 +19,10 @@ export class Court extends World {
     readonly lamps: [Vector3, Vector3] = [new Vector3(-3.3, 2.5, -1.6), new Vector3(3.3, 2.5, -1.6)];
     readonly lampPower = 1.5;
     protected readonly title = "Pickleball";
-    protected readonly titleAt: [number, number, number] = [0, 3.15, -1.6];
+    protected readonly titleAt: [number, number, number] = [0.6, 5.1, -1.2];
     protected readonly callouts = [
-        { text: "My serve", part: "trev", at: [0, 1.85, 0], float: [-3.1, 2.55, 0.4], from: -0.1 },
-        { text: "The kitchen", part: "net", at: [0.55, 0.11, 0.9], float: [1.35, 1.95, 0.9], from: -0.07 },
+        { text: "My serve", part: "trev", at: [0, 1.85, 0], float: [-3.3, 3.1, 0.4], from: -0.1 },
+        { text: "The kitchen", part: "net", at: [0.55, 0.11, 0.9], float: [1.9, 2.8, 0.6], from: -0.07 },
     ] as World["callouts"];
 
     private readonly ball = this.part("ball");

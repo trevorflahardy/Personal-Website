@@ -13,7 +13,7 @@ const STRIDE = 1.5;
  */
 export function useStops() {
     const current = ref(0);
-    /** True while one world turns over into the next. */
+    /** True while the camera is on its way to another stop. */
     const turning = ref(false);
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const trackHeight = `${(1 + (stops.length - 1) * STRIDE) * 100}%`;
@@ -36,10 +36,11 @@ export function useStops() {
             table.hold = false;
             table.yaw = 0;
         }
-        // The window steps aside a little before the first world is due.
-        atTable.value = table.progress > 0.3 && table.progress < 3.55;
-        const between = Math.abs(table.progress - Math.round(table.progress)) > 0.3;
-        turning.value = between && table.progress > 1 && table.progress < 3;
+        // The window clears off while the camera flies, and comes back smaller
+        // beside each world. It changes size while nobody can see it.
+        const p = table.progress;
+        turning.value = p > 0.2 && p < 3.8 && Math.abs(p - Math.round(p)) > 0.2;
+        atTable.value = p > 0.2 && p < 3.8;
         table.wake();
     };
 

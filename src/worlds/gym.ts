@@ -11,10 +11,10 @@ export class Gym extends World {
     readonly lamps: [Vector3, Vector3] = [new Vector3(-1.6, 3.2, 0.8), new Vector3(1.8, 3.2, 0.8)];
     readonly lampPower = 0.8;
     protected readonly title = "The gym";
-    protected readonly titleAt: [number, number, number] = [-1.35, 3.05, -1.6];
+    protected readonly titleAt: [number, number, number] = [0.4, 5.3, -1.2];
     protected readonly callouts = [
-        { text: "One more plate", part: "plate_3_r", at: [0, 0.1, 0.05], float: [1.6, 3.15, -0.2], from: -0.08 },
-        { text: "Chalk up", part: "chalk", at: [0, 0.72, 0.1], float: [3.2, 1.35, 1.7], from: -0.1 },
+        { text: "One more plate", part: "plate_3_r", at: [0, 0.1, 0.05], float: [1.8, 3.5, -0.4], from: -0.08 },
+        { text: "Chalk up", part: "chalk", at: [0, 0.72, 0.1], float: [4.0, 2.0, 1.6], from: -0.1 },
     ] as World["callouts"];
 
     private readonly bar = this.part("bar");

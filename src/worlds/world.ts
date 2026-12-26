@@ -16,11 +16,12 @@ export interface Moment {
 }
 
 export interface Ink {
-    text: MeshStandardMaterial;
+    /** The face of a letter, then its sides. */
+    text: MeshStandardMaterial[];
     accent: MeshStandardMaterial;
 }
 
-/** One miniature: its model, its floating words, and how it folds away. */
+/** One stop in town: its model, its floating words, and the roof that lifts off. */
 export abstract class World {
     readonly root = new Group();
     /** Two lamps, in the world's own metres. */
@@ -32,8 +33,7 @@ export abstract class World {
 
     private heading: Mesh | null = null;
     private labels: Callout[] = [];
-    private readonly props: { node: Object3D; scale: Vector3; order: number }[] = [];
-    private readonly wall: Object3D | undefined;
+    private shell: Object3D | null = null;
     /** The callout the cursor is on, if any. */
     hovered: Callout | null = null;
 
@@ -44,11 +44,15 @@ export abstract class World {
             node.castShadow = true;
             node.receiveShadow = true;
         });
-        this.wall = model.getObjectByName("wall_back");
-        for (const node of model.children) {
-            if (node === this.wall || node.name.startsWith("static")) continue;
-            this.props.push({ node, scale: node.scale.clone(), order: (node.position.x + 4.5) / 9 });
-        }
+    }
+
+    /** Gives the world an outside, which lifts away as the visitor arrives. */
+    cover(shell: Object3D) {
+        shell.traverse((node) => {
+            node.castShadow = node.receiveShadow = true;
+        });
+        this.shell = shell;
+        this.root.add(shell);
     }
 
     protected part(name: string): Object3D {
@@ -58,7 +62,7 @@ export abstract class World {
     }
 
     addWords(font: Font, ink: Ink) {
-        this.heading = words(font, this.title, 0.46, ink.text);
+        this.heading = words(font, this.title, 0.95, ink.text);
         this.root.add(this.heading);
         this.labels = this.callouts.map((spec) => {
             const callout = new Callout(spec, this.part(spec.part), font, ink.text, ink.accent);
@@ -68,16 +72,15 @@ export abstract class World {
     }
 
     /** Runs the world for one frame. Returns true while it needs more frames. */
-    update(moment: Moment, yaw: number): boolean {
+    update(moment: Moment, yaw: number, pitch: number): boolean {
         const { w, time, dt } = moment;
-        // Walls stand up first, then the props pop in from left to right.
-        const open = ramp(w, -0.38, -0.26) * (1 - ramp(w, 0.26, 0.36));
-        if (this.wall) this.wall.rotation.x = (1 - open) * Math.PI * 0.497;
-        for (const { node, scale, order } of this.props) {
-            const from = -0.31 + order * 0.07;
-            const size = w < 0 ? pop(w, from, from + 0.08) : 1 - ramp(w, 0.17 + order * 0.05, 0.24 + order * 0.05);
-            node.visible = size > 0.01;
-            node.scale.copy(scale).multiplyScalar(Math.max(size, 0.001));
+        const open = ramp(w, -0.46, -0.2) * (1 - ramp(w, 0.2, 0.46));
+        if (this.shell) {
+            this.shell.visible = open < 0.995;
+            this.shell.position.y = open * open * 9;
+            this.shell.rotation.set(open * 0.22, 0, open * -0.16);
+            this.shell.scale.setScalar(1 - ramp(open, 0.55, 1) * 0.98);
+            this.model.visible = open > 0.002;
         }
         const moving = this.act(moment);
 
@@ -88,14 +91,14 @@ export abstract class World {
             this.heading.scale.setScalar(Math.max(shown, 0.001));
             const [x, y, z] = this.titleAt;
             this.heading.position.set(x, y + Math.sin(time * 0.9) * 0.03, z);
-            this.heading.rotation.y = -yaw;
+            this.heading.rotation.set(-pitch * 0.75, yaw, 0, "YXZ");
         }
         // One thing is lit at a time: what the cursor is on, or each in turn.
         const turn = this.labels[Math.floor(time / 2.6) % this.labels.length];
         for (const label of this.labels) {
             const target = Math.abs(w) < 0.1 && label === (this.hovered ?? turn) ? 1 : 0;
             label.lit += (target - label.lit) * (1 - Math.exp(-dt * 6));
-            label.update(this.root, pop(w, label.spec.from, label.spec.from + 0.08) * away, yaw, time);
+            label.update(this.root, pop(w, label.spec.from, label.spec.from + 0.08) * away, yaw, pitch, time);
         }
         return moving;
     }
