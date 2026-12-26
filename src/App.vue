@@ -36,7 +36,7 @@ const isFullBleed = computed(() => Boolean(route.meta?.fullBleed));
 
 	<main v-else class="h-screen w-screen" :class="isFullBleed ? '' : 'grain-overlay theme-scope'">
 		<!-- The default ambient background is hidden when a page takes over. -->
-		<Background v-if="!isFullBleed" class="z-10 absolute" />
+		<Background v-show="!isFullBleed" :active="!isFullBleed" class="z-10 absolute" />
 
 		<!-- Outer shell: default has responsive padding + footer; full-bleed strips
 		     all of it so #main-content can paint edge-to-edge. -->

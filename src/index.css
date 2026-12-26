@@ -851,6 +851,25 @@ html:not(.dark) .theme-scope .divider-line.origin-left {
   }
 }
 
+/* ============================================================
+   WEBGL GLASS — while src/glass/stage.ts is drawing real glass, the elements
+   it draws for drop their CSS version of it. Unlayered so it wins over the
+   component classes and utilities.
+============================================================ */
+html.gl-glass [data-glass-pane],
+html.gl-glass [data-glass-pane] > .glass-thick {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-color: transparent !important;
+  outline-color: transparent;
+  box-shadow: none;
+}
+html.gl-glass [data-glass-pane] > .glass-thick::before,
+html.gl-glass [data-glass-pane] > .glass-thick::after {
+  display: none;
+}
+
 @layer utilities {
   .no-scrollbar::-webkit-scrollbar {
     display: none;

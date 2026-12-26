@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import Sidebar from "./sidebar/Sidebar.vue";
 import { useSidebar } from "@/composables/useSidebar";
 import { useScrollProgress } from "@/composables/useScrollProgress";
+import { glassMode } from "@/glass/registry";
 
 interface VanillaTiltElement extends HTMLElement {
 	vanillaTilt?: { destroy(): void };
@@ -36,7 +37,8 @@ watch(isFullBleed, async (bleed) => {
 	await nextTick();
 	const el = mainContent.value;
 	if (!el) return;
-	if (bleed) {
+	// WebGL glass leans by itself, and an untilted page keeps its text sharp.
+	if (bleed || glassMode.value === "webgl") {
 		el.vanillaTilt?.destroy();
 		el.style.transform = "";
 	} else {
@@ -80,6 +82,7 @@ const exitFullBleed = () => {
 		     can paint its own universe. -->
 		<div id="main-content"
 			ref="mainContent"
+			v-glass-pane="{ radius: 24 }"
 			class="page-shell w-full h-full relative overflow-y-scroll no-scrollbar transform-gpu"
 			:class="isFullBleed ? 'page-shell--bleed' : ''"
 			data-tilt data-tilt-max="0.5" style="transform-style: preserve-3d; transform: perspective(1000px)">
