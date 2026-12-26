@@ -1,0 +1,72 @@
+name: Visual Preview
+
+on:
+  pull_request:
+    paths-ignore:
+      - "**.md"
+      - ".agents/**"
+      - ".claude/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    name: Visual Preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PLAYWRIGHT: ${{ github.workspace }}/../playwright
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Restore Bun Cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      # Kept out of package.json, since only this workflow needs a browser.
+      - name: Install Playwright
+        run: |
+          npm install --prefix "$PLAYWRIGHT" playwright@1.66.1
+          "$PLAYWRIGHT/node_modules/.bin/playwright" install --with-deps --only-shell chromium
+
+      - name: Build
+        run: bun run build
+
+      - name: Capture Pages
+        run: NODE_PATH="$PLAYWRIGHT/node_modules" node .github/scripts/capture.cjs preview
+
+      - name: Upload Preview
+        id: upload
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: preview/visual-preview.html
+          archive: false
+          retention-days: 30
+
+      - name: Write Summary
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        env:
+          URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          {
+            echo "## [Open the visual preview]($URL)"
+            echo
+            cat preview/summary.md
+          } >> "$GITHUB_STEP_SUMMARY"
