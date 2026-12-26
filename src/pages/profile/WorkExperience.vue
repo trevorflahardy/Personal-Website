@@ -50,7 +50,7 @@ import { jobs } from './work-data';
                                 class="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-x-6 gap-y-0.5 mb-2.5">
                                 <h3 class="text-base md:text-lg font-semibold text-white/90">{{ role.title }}</h3>
                                 <span class="job-period font-mono text-xs md:text-sm uppercase tracking-wider flex-none"
-                                    :style="{ color: job.color + 'aa', '--job-color': job.color }">
+                                    :style="{ '--job-color': job.color }">
                                     {{ role.period }}
                                 </span>
                             </div>
@@ -94,10 +94,14 @@ html:not(.dark) .group:hover .company {
     color: color-mix(in srgb, var(--job-color) 55%, rgb(28, 28, 30));
 }
 
-/* Project accent colors are tuned for dark glass — darken them with ink for
-   readable period stamps on light glass. */
+/* Period stamps mix the accent toward white on dark glass and toward ink on
+   light glass, so deep and neon accents both stay readable. */
+.job-period {
+    color: color-mix(in srgb, var(--job-color) 60%, white);
+}
+
 html:not(.dark) .job-period {
-    color: color-mix(in srgb, var(--job-color) 55%, rgb(28, 28, 30)) !important;
+    color: color-mix(in srgb, var(--job-color) 40%, rgb(28, 28, 30));
 }
 
 /* Pointer-following accent tint — visible only while the cursor is on the

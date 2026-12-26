@@ -50,6 +50,9 @@ onMounted(() => {
 	if (isFullBleed.value) {
 		mainContent.value?.vanillaTilt?.destroy();
 		if (mainContent.value) mainContent.value.style.transform = "";
+	} else if (mainContent.value) {
+		// The shell mounts after vanilla-tint's own page scan has already run.
+		window.VanillaTilt?.init([mainContent.value], { max: 0.5 });
 	}
 });
 

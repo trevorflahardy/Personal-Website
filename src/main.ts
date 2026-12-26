@@ -7,6 +7,8 @@ import { MotionPlugin } from '@vueuse/motion'
 import { vReveal } from './directives/reveal';
 import { vMagnetic } from './directives/magnetic';
 import { vGlassPane } from './glass/registry';
+import { startBoot, trackBootAsset } from './boot/boot';
+import { firstScreenImages } from './boot/first-screen';
 
 createApp(App)
     .use(router)
@@ -15,3 +17,11 @@ createApp(App)
     .directive('magnetic', vMagnetic)
     .directive('glass-pane', vGlassPane)
     .mount('#app')
+
+// Fetch the glass renderer behind the boot veil, so it is ready when the room
+// appears. Full-bleed pages do not show the room.
+router.isReady().then(() => {
+    if (!router.currentRoute.value.meta.fullBleed) trackBootAsset(import('./glass/stage'));
+}, () => {});
+
+startBoot(router, () => firstScreenImages(router.currentRoute.value));
