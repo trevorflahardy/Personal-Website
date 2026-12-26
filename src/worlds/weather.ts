@@ -13,6 +13,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clamp01, lerp, ramp } from "./ease";
+import { onPlot, PLACES, Way } from "./map";
 
 // The sky over the town. Rain falls round the garage, the sun is
 // out by the gym, and birds circle over the court.
@@ -32,15 +33,17 @@ const BIRDS = 5;
 const FAIR = new Color(0xffffff);
 const STORM = new Color(0x77818f);
 const DUSK = new Color(0x59648a);
-/** x, height, z, size and speed. They hang over the back road, clear of the stops. */
+/** Clouds drift along this line, behind each stop as its visitor sees it. */
+const DRIFT = new Way([[-66, -30], [-42, -21], [-20, -14], [2, -9], [24, -9], [44, -13], [66, -22]]);
+/** Along the line, height, distance off it, size and speed. */
 const CLOUDS: [number, number, number, number, number][] = [
-    [-40, 7.4, -5.6, 1.15, 0.5],
-    [-25, 6.9, -5.2, 1.35, 0.5],
-    [-13, 7.8, -6, 0.95, 0.5],
-    [4, 7.2, -5.4, 1.2, 0.5],
-    [17, 7.7, -5.8, 1.05, 0.5],
-    [31, 7, -5.3, 1.3, 0.5],
-    [44, 7.6, -5.9, 1, 0.5],
+    [-40, 9.4, 0.0, 1.15, 0.5],
+    [-25, 8.9, 0.4, 1.35, 0.5],
+    [-13, 9.8, -0.4, 0.95, 0.5],
+    [4, 9.2, 0.2, 1.2, 0.5],
+    [17, 9.7, -0.2, 1.05, 0.5],
+    [31, 9.0, 0.3, 1.3, 0.5],
+    [44, 9.6, -0.3, 1, 0.5],
 ];
 
 export class Weather {
@@ -65,9 +68,11 @@ export class Weather {
 
         // Rain stays off the garage floor, whose roof is up while it falls.
         for (let i = 0; this.drops.length < DROPS; i++) {
-            const x = -19 + (random(i * 3) - 0.5) * 30;
-            const z = (random(i * 3 + 1) - 0.5) * 27;
-            if (Math.abs(x + 19) < 5.2 && Math.abs(z - 2.4) < 3) continue;
+            const across = (random(i * 3) - 0.5) * 32;
+            const forward = (random(i * 3 + 1) - 0.5) * 27;
+            if (Math.abs(across) < 5.2 && Math.abs(forward) < 3) continue;
+            const [x, z] = onPlot("garage", across, forward);
+            if (Math.abs(x) > 50 || Math.abs(z) > 30) continue;
             this.drops.push({ x, z, at: random(i * 3 + 2), speed: 1.1 + random(i) * 0.5 });
         }
         const geometry = new BufferGeometry();
@@ -102,7 +107,8 @@ export class Weather {
             const at = ((((x + time * speed + SPAN) % (SPAN * 2)) + SPAN * 2) % (SPAN * 2)) - SPAN;
             // Clouds gather and thin at the ends of the table, not in mid-air.
             const edge = ramp(Math.abs(at), SPAN, SPAN - 12);
-            mesh.position.set(at, y + Math.sin(time * 0.4 + x) * 0.2, z);
+            const over = DRIFT.at(((at + SPAN) / (SPAN * 2)) * DRIFT.length, z);
+            mesh.position.set(over.x, y + Math.sin(time * 0.4 + x) * 0.2, over.z);
             mesh.scale.setScalar(Math.max(size * edge * shown * (1 + wet * 0.25), 0.001));
         }
 
@@ -120,7 +126,7 @@ export class Weather {
 
         this.birds.forEach(({ root, wings }, i) => {
             const a = time * 0.32 + i * 0.16;
-            root.position.set(19 + Math.cos(a) * 13, 8.2 + Math.sin(time * 0.7 + i) * 0.4 + i * 0.25, -6 + Math.sin(a) * 4.5);
+            root.position.set(PLACES.court.x + 6 + Math.cos(a) * 11, 8.4 + Math.sin(time * 0.7 + i) * 0.4 + i * 0.25, -8 + Math.sin(a) * 6);
             root.rotation.y = -a - Math.PI;
             const flap = Math.sin(time * 9 + i * 1.3) * 0.55 * clamp01(Math.sin(time * 0.9 + i) + 0.7);
             wings[0].rotation.z = flap;

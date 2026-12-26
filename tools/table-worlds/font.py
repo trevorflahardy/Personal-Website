@@ -1,6 +1,6 @@
-"""Converts Gabarito into the typeface JSON that three.js extrudes into 3D text.
+"""Converts Inter into the typeface JSON that three.js extrudes into 3D text.
 
-`python font.py <gabarito latin woff2> <out.json>` (needs fonttools and brotli).
+`python font.py <inter-latin-opsz-normal.woff2> <out.json>` (needs fonttools and brotli).
 """
 
 import json
@@ -12,7 +12,7 @@ from fontTools.varLib import instancer
 
 CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,'!?&-+:"
 
-font = instancer.instantiateVariableFont(TTFont(sys.argv[1]), {"wght": 600})
+font = instancer.instantiateVariableFont(TTFont(sys.argv[1]), {"wght": 620, "opsz": 32})
 glyph_set, cmap = font.getGlyphSet(), font.getBestCmap()
 glyphs = {}
 for character in CHARACTERS:
@@ -42,7 +42,7 @@ head, hhea = font["head"], font["hhea"]
 json.dump(
     {
         "glyphs": glyphs,
-        "familyName": "Gabarito",
+        "familyName": "Inter",
         "resolution": head.unitsPerEm,
         "boundingBox": {"xMin": head.xMin, "yMin": head.yMin, "xMax": head.xMax, "yMax": head.yMax},
         "ascender": hhea.ascent,

@@ -5,7 +5,7 @@ description: Design thesis and rules for the home page, a tiny living town on th
 
 # Home page: a town on the coffee table
 
-The visitor is sitting in the room. As they scroll they stand up and look down over the coffee table, a small town grows out of it, and the camera flies from the garage to the gym to the pickleball court. It should feel like a little world that carries on without them, not a set of rooms.
+The visitor is sitting in the room. As they scroll they stand up and look down over the coffee table, a small island town grows out of it, and the camera flies from a garage in the woods to the gym on Main Street to a pickleball court on the beach. It should feel like a little world that carries on without them, not a set of rooms.
 
 ## Rules
 
@@ -13,10 +13,13 @@ The visitor is sitting in the room. As they scroll they stand up and look down o
 - **It starts from the photo.** `PHOTO` in `src/worlds/room.ts` holds how the room picture was taken. The camera begins in exactly that spot. If the picture changes, change it there and run `empty_room.py`.
 - **`src/worlds/state.ts` is the only bridge** between the page and the renderer. It must not import three.js.
 - **`#main-content` is the scroller.** Position is measured in stops (`table.progress`). Each stop gets `w`, its distance from its own place, and everything it does is a function of `w` or of time.
-- **Always looking down a little.** Stops are framed wide enough to see the street around them.
+- **Three different places**, like spots on a game map. No two stops share the same surroundings, and the camera turns on the way, so each has its own view.
+- **Nantucket homes**: grey shingle, white, pale blue, yellow or sage, with white trim, hydrangeas and backyards with pools.
+- **Always looking down a little.** Stops are framed wide enough to see what is around them.
 - **Something happens everywhere**: on scroll, on its own, and when the visitor presses the button.
 - **The near side stays low**, so nothing stands between the camera and a stop.
-- **Words are solid 3D**, cream with a dark edge, and turn to face the camera. One callout is lit at a time.
+- **Words are solid 3D**, white Inter Display with a thin edge and a soft shadow behind, and turn to face the camera. No chunky outlines or rounded fonts. SF Pro's licence does not allow it here. One callout is lit at a time.
+- **The window floats in the room** on wide screens. Its place is `--window-x`, `-y`, `-w` and `-h` in `src/index.css`, which the intro film's last frame must match. Panels inside it use container sizes (`@2xl:`), not screen sizes.
 - Page text stays in the DOM, in the window. Keep it to a title and two sentences per stop.
 
 ## Files
@@ -24,7 +27,8 @@ The visitor is sitting in the room. As they scroll they stand up and look down o
 | Where | What |
 | --- | --- |
 | `table.ts` | Camera flight, light, drawing |
-| `town.ts` | Houses, traffic, walkers, street light |
+| `map.ts` | Roads, shore, creek and where the stops are. Shared with `town.mjs`, so plain data and maths only |
+| `town.ts` | Houses, boats, traffic, parked cars, walkers, street and pool light |
 | `weather.ts` | Clouds, rain, birds (Trev does not want a rainbow) |
 | `world.ts` with `garage.ts`, `gym.ts`, `court.ts` | The three stops |
 | `room.ts` | The room and table in 3D |
@@ -32,7 +36,9 @@ The visitor is sitting in the room. As they scroll they stand up and look down o
 ## Changing a model
 
 - Stops and roofs are built in Blender: `cd tools/table-worlds && python3 garage.py <out folder> --preview` (needs `pip install bpy`), then `gltf-transform optimize in.glb out.glb --compress meshopt --join false --flatten false`. Code finds parts by name, so keep the names.
-- The town, traffic and people come from Polyfork's free models: edit `PLACES` in `town.mjs` and run it. `RING` there must match `RING` in `town.ts`. Keep `public/worlds/CREDITS.txt`.
+- Homes, shops and pools are `homes.py` and the small cars are `cars.py`. Run both with the cache folder as their output, then run `town.mjs`, which paints and places them.
+- Everything else in town, and the people, come from Polyfork's free models. Edit `PLACED` in `town.mjs` to move things, add `:white`, `:blue`, `:yellow` or `:sage` to a home's name to paint it, and list new gardens in `YARDS` so that the ground there is flat. Keep `public/worlds/CREDITS.txt`.
+- Which car drives or parks where, and its colour, is in `TRAFFIC` and `PARKED` in `town.ts`.
 
 ## The pictures
 

@@ -57,7 +57,7 @@ const onUp = () => {
                 @pointerdown="onDown" @pointerup="onUp" @pointercancel="onUp" />
 
             <!-- One window for the whole page. It moves aside for the table. -->
-            <section v-glass-pane="{ radius: 24 }" class="window" :data-glass-off="turning ? '' : undefined" :class="{ 'window--aside': atTable, 'window--away': turning, 'glass-thick': glassMode === 'css' }">
+            <section v-glass-pane class="window" :data-glass-off="turning ? '' : undefined" :class="{ 'window--aside': atTable, 'window--away': turning, 'glass-thick': glassMode === 'css' }">
                 <Transition name="swap" mode="out-in">
                     <HelloPanel v-if="stop.id === 'hello'" @start="go(1)" />
                     <WorldPanel v-else-if="copy" :key="stop.id" :copy="copy" />
@@ -124,9 +124,13 @@ html:not(.dark) .still-night {
     left: 0;
     width: 100%;
     height: 100%;
-    border-radius: 24px;
+    border-radius: var(--window-radius);
     overflow: hidden;
+    /* Its panels lay out by its width, not the browser's. */
+    container-type: size;
     transition:
+        left 900ms cubic-bezier(0.32, 0.72, 0, 1),
+        top 900ms cubic-bezier(0.32, 0.72, 0, 1),
         width 900ms cubic-bezier(0.32, 0.72, 0, 1),
         height 900ms cubic-bezier(0.32, 0.72, 0, 1),
         opacity 260ms ease;
@@ -138,7 +142,19 @@ html:not(.dark) .still-night {
     pointer-events: none;
 }
 
+/* On wide screens it floats in the room, next to the sidebar if that is open. */
+@media (min-width: 1024px) {
+    .window {
+        left: calc(var(--window-x) - var(--shell-x) + var(--window-inset));
+        top: calc(var(--window-y) - var(--shell-y));
+        width: calc(var(--window-w) - var(--window-inset));
+        height: var(--window-h);
+    }
+}
+
 .window--aside {
+    left: 0;
+    top: 0;
     width: min(100%, 23rem);
     height: 15.5rem;
 }
@@ -151,6 +167,13 @@ html:not(.dark) .still-night {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
+}
+
+@media (min-width: 1024px) {
+    .stops:not(.stops--table) {
+        right: calc(var(--window-x) - var(--shell-x) + 0.75rem);
+        top: calc(var(--window-y) - var(--shell-y) + var(--window-h) / 2);
+    }
 }
 
 .stop {
