@@ -86,9 +86,9 @@ onBeforeUnmount(() => cancelAnimationFrame(frame));
 
 // ---------- The three drafts ----------
 const drafts: { id: StageId; name: string; term: string; words: string }[] = [
-    { id: 'nfa', name: 'First draft', term: 'NFA', words: 'Every symbol in the pattern becomes its own bit of track. The dashed parts are free to take without reading a letter, so a train could be in several places at once.' },
-    { id: 'dfa', name: 'One way to go', term: 'DFA', words: 'Now each letter leads to one place. The train never has to guess.' },
-    { id: 'min', name: 'Nothing extra', term: 'smallest DFA', words: 'Stops that behave the same get merged. The map at the top of this page is this kind.' },
+    { id: 'nfa', name: 'First draft', term: 'an NFA, a nondeterministic finite automaton', words: 'Every symbol in the pattern becomes its own bit of track. The dashed parts are free to take without reading a letter, so a train could be in several places at once.' },
+    { id: 'dfa', name: 'One way to go', term: 'a DFA. The D is for deterministic', words: 'Now each letter leads to one place. The train never has to guess.' },
+    { id: 'min', name: 'Nothing extra', term: 'the minimal DFA', words: 'Stops that behave the same get merged. The map at the top of this page is this kind.' },
 ];
 const demo = compile('(a|b)*abb');
 </script>
@@ -128,15 +128,15 @@ const demo = compile('(a|b)*abb');
             <p>This one finds anything made of a’s and b’s that ends in “abb”. You’d write it <code>(a|b)*abb</code>. RegViz gets to the map in three goes.</p>
             <ol>
                 <li v-for="d in drafts" :key="d.id">
-                    <div><h3>{{ d.name }}</h3><p>{{ d.words }}</p><p class="count">{{ demo[d.id].states.length }} stops. The class name is {{ d.term }}.</p></div>
-                    <div class="scroll"><TransitMap :machine="demo[d.id]" :class="d.id" /></div>
+                    <div><h3>{{ d.name }}</h3><p>{{ d.words }}</p><p class="count">{{ demo[d.id].states.length }} stops. In class it’s called {{ d.term }}.</p></div>
+                    <div class="scroll"><TransitMap :machine="demo[d.id]" :upright="phone && d.id === 'nfa'" :class="d.id" /></div>
                 </li>
             </ol>
         </section>
 
         <section class="app">
-            <h2>This is the real thing</h2>
-            <p>The maps above are my version for this page. The app shows the same machines the way a textbook draws them, and lets you step through a string one letter at a time.</p>
+            <h2>And this is the app</h2>
+            <p>The transit maps are just for this page. The app draws the same machines the way a textbook does, and lets you step through a string one letter at a time. It uses textbook symbols too, where <code>a+b</code> means a or b, and its first draft has a few more free hops than mine.</p>
             <img src="/regviz-app.webp" width="1700" height="850" alt="The RegViz app, with a pattern and a test string on the left and its first machine drawn on the right" loading="lazy" />
         </section>
 
@@ -145,7 +145,7 @@ const demo = compile('(a|b)*abb');
             <div>
                 <p>I took Automata Theory at USF in fall 2025. You learn that patterns and these little machines are the same thing, but on paper that’s hard to see happen. The tools that could show you were outdated, or closed so you couldn’t see how they worked.</p>
                 <p>So <a :href="links.hung" target="_blank" rel="noopener">Hung Tran</a> and I built our own in Rust. We wrote every step ourselves, because seeing the steps was the point.</p>
-                <p>It runs on your desktop or in the browser, and uses textbook symbols, where <code>a+b</code> means a or b.</p>
+                <p>It runs on your desktop or in the browser.</p>
                 <p class="go"><a :href="links.web" target="_blank" rel="noopener">Open RegViz</a><a :href="links.repo" target="_blank" rel="noopener">See the code</a></p>
             </div>
         </section>
@@ -175,11 +175,11 @@ code { font: inherit; font-weight: 600; white-space: nowrap; }
 a { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
 :is(a, button, input, .scroll):focus-visible { outline: 3px solid #f6b400; outline-offset: 3px; }
 
-header { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; height: 100dvh; min-height: 43rem; }
+header { position: relative; overflow: clip; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; height: 100dvh; min-height: 43rem; }
 .intro { z-index: 1; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1.5rem 4rem; padding: 5.2rem var(--side) 0; }
 .intro p { max-width: 35rem; font-size: 1.3rem; }
 .map { position: relative; display: grid; min-height: 0; padding: 1rem var(--side); }
-.river { position: absolute; inset: -30% 0 -4rem; width: 100%; height: calc(130% + 4rem); }
+.river { position: absolute; inset: -75% 0 -4rem; width: 100%; height: calc(175% + 4rem); }
 .river path { fill: none; stroke: var(--water); stroke-width: 74; stroke-linejoin: round; }
 .lines { position: relative; place-self: center; width: 100%; height: 100%; max-height: 24rem; }
 .big { position: relative; place-self: center; font-size: 1.6rem; }
@@ -228,14 +228,14 @@ li p { margin-top: 0.5rem; }
     .intro p { font-size: 1.2rem; }
     .map { padding: 2rem var(--side); }
     .lines { height: 25rem; max-height: none; }
-    .river { inset: -5rem 0; height: calc(100% + 10rem); }
+    .river { inset: -24rem 0 -5rem; height: calc(100% + 29rem); }
     form { flex-wrap: wrap; }
     form label { flex: 1 1 100%; }
     label input, label + label input { width: 100%; }
     form button { width: 100%; }
     .examples { gap: 0 1.4rem; margin-top: 0.6rem; }
     .rules, .why, li { grid-template-columns: 1fr; }
-    .scroll .nfa { width: auto; height: 11rem; }
+    .scroll .nfa { width: 11rem; height: auto; margin: 0 auto; }
     .scroll svg { height: 9.5rem; margin: 0; }
 }
 </style>

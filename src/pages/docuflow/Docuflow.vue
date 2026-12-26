@@ -27,7 +27,7 @@ useLenis();
         <section class="mine">
             <div class="intro">
                 <h2>Then I wrote my own parser</h2>
-                <p>There were plenty already. I wanted to know what happens between typing two stars and seeing bold text, so in the summer of 2024 I built one, mostly for fun. Here it is, slowed right down.</p>
+                <p>Docuflow runs on the parser that comes with MDX, and it’s a good one. But I wanted to know what happens between typing two stars and seeing bold text, so in the summer of 2024 I built my own, mostly for fun. Here it is, slowed right down.</p>
             </div>
             <SlowReader />
         </section>
@@ -35,7 +35,7 @@ useLenis();
         <section class="next">
             <h2>What’s left to teach it</h2>
             <div>
-                <p>Mine reads headings, paragraphs, bold and italic. It doesn’t know lists, links, images or code yet, so the site still runs on the MDX parser other people wrote. I’d like mine to run code too one day.</p>
+                <p>Mine reads headings, paragraphs, bold and italic. It doesn’t know lists, links, images or code yet, so it isn’t running the site yet. One day I’d like it to, code and all.</p>
                 <p class="links">
                     <a href="https://github.com/trevorflahardy/docuflow" target="_blank" rel="noopener">See Docuflow on GitHub</a>
                     <a href="https://github.com/trevorflahardy/docuflow/tree/custom-md-parser/src/parser" target="_blank" rel="noopener">Read my parser</a>

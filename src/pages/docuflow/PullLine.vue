@@ -71,13 +71,13 @@ onMounted(async () => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return put(50);
     // Pull the line once to show what it does.
     timers.push(window.setTimeout(() => { if (!touched) put(6, true); }, 900));
-    timers.push(window.setTimeout(() => { if (!touched) put(small() ? 56 : 47, true); }, 3000));
+    timers.push(window.setTimeout(() => { if (!touched) put(small() ? 56 : 47, true); }, 4200));
 });
 onBeforeUnmount(() => { gone = true; timers.forEach((t) => window.clearTimeout(t)); drawn.forEach((d) => d.stop()); });
 </script>
 
 <template>
-    <div ref="stage" class="stage" :class="{ gliding }" :style="{ '--at': `${at}%` }">
+    <div ref="stage" class="stage" :class="{ gliding }" :style="{ '--pull': `${at}%` }">
         <div class="dark" aria-hidden="true" />
         <div v-for="(b, i) in blocks" :key="i" class="row" :class="b.size">
             <div class="typed" :inert="at < 8">
@@ -103,7 +103,7 @@ onBeforeUnmount(() => { gone = true; timers.forEach((t) => window.clearTimeout(t
 </template>
 
 <style scoped>
-@property --at { syntax: "<percentage>"; inherits: true; initial-value: 100%; }
+@property --pull { syntax: "<percentage>"; inherits: true; initial-value: 100%; }
 .stage {
     --side: clamp(1.4rem, 10vw, 10rem);
 
@@ -119,12 +119,12 @@ onBeforeUnmount(() => { gone = true; timers.forEach((t) => window.clearTimeout(t
     background: var(--paper);
     color: var(--ink);
 }
-.gliding { transition: --at 1.15s cubic-bezier(0.65, 0, 0.2, 1); }
-.dark { position: absolute; inset: 0; background: var(--night); clip-path: inset(0 calc(100% - var(--at)) 0 0); }
+.gliding { transition: --pull 1.15s cubic-bezier(0.65, 0, 0.2, 1); }
+.dark { position: absolute; inset: 0; background: var(--night); clip-path: inset(0 calc(100% - var(--pull)) 0 0); }
 
 .row { position: relative; display: grid; }
 .typed, .shown { grid-area: 1 / 1; align-self: center; min-width: 0; padding: 0.3rem var(--side); }
-.typed { z-index: 1; clip-path: inset(0 calc(100% - var(--at)) 0 0); color: #d9dbe6; font: 400 clamp(0.95rem, 1.45vw, 1.35rem) / 1.65 "Martian Mono Variable", monospace; letter-spacing: -0.05em; }
+.typed { z-index: 1; clip-path: inset(0 calc(100% - var(--pull)) 0 0); color: #d9dbe6; font: 400 clamp(0.95rem, 1.45vw, 1.35rem) / 1.65 "Martian Mono Variable", monospace; letter-spacing: -0.05em; }
 .big .typed { font-size: clamp(2.3rem, 8vw, 7.5rem); font-weight: 600; line-height: 1.15; }
 .grow { display: grid; }
 .grow > * { grid-area: 1 / 1; margin: 0; padding: 0; border: 0; font: inherit; letter-spacing: inherit; line-height: inherit; white-space: pre-wrap; overflow-wrap: break-word; }
@@ -134,7 +134,7 @@ textarea { width: 100%; overflow: hidden; background: transparent; color: transp
 textarea::selection { background: rgb(255 138 92 / 0.35); }
 .typed:focus-within .grow { box-shadow: -1.1rem 0 0 -0.95rem var(--orange); }
 
-.shown { clip-path: inset(-2rem 0 -4rem var(--at)); font: 400 clamp(1.3rem, 2.35vw, 2.2rem) / 1.35 "Newsreader Variable", serif; }
+.shown { clip-path: inset(-2rem 0 -4rem var(--pull)); font: 400 clamp(1.3rem, 2.35vw, 2.2rem) / 1.35 "Newsreader Variable", serif; }
 .outcome :deep(> *) { max-width: 100%; margin: 0; }
 .outcome :deep(p) { max-width: 33em; }
 .outcome :deep(h1) { font: 600 clamp(4rem, 12vw, 11rem) / 0.9 "Newsreader Variable", serif; letter-spacing: -0.045em; }
@@ -146,7 +146,7 @@ textarea::selection { background: rgb(255 138 92 / 0.35); }
 .outcome :deep(.mdx-bar b) { position: absolute; inset: auto 0 100%; padding-bottom: 0.15em; font-size: 0.72em; font-weight: 600; line-height: 1; text-align: center; }
 .outcome :deep(.mdx-counter) { display: block; min-height: 3.2rem; margin-left: auto; padding: 0 1.4em; border: 0; border-radius: 0.4rem; background: var(--ink); color: var(--paper); font: 500 1.25rem "Instrument Sans Variable", sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; }
 .outcome :deep(.mdx-counter:active) { transform: translateY(2px); }
-.wrong { position: absolute; inset: 100% var(--side) auto auto; margin: 0; z-index: 1; background: var(--paper); max-width: 30rem; color: #b3340a; font: 500 1rem/1.4 "Instrument Sans Variable", sans-serif; text-align: right; overflow-wrap: anywhere; }
+.wrong { position: absolute; inset: 100% var(--side) auto auto; margin: 0; z-index: 1; background: var(--paper); max-width: 20rem; color: #b3340a; font: 500 1rem/1.4 "Instrument Sans Variable", sans-serif; text-align: right; overflow-wrap: anywhere; }
 :global(.dark .docuflow .wrong) { color: #ff9b78; }
 
 .ends { position: absolute; inset: auto 0 0; z-index: 2; display: flex; gap: 1.8rem; padding: 0 var(--side) 1rem; pointer-events: none; }
@@ -154,7 +154,7 @@ textarea::selection { background: rgb(255 138 92 / 0.35); }
 .ends { mix-blend-mode: difference; }
 .right { margin-left: auto; }
 
-.line { position: absolute; inset: 0 auto 0 var(--at); z-index: 3; width: 3rem; margin-left: -1.5rem; cursor: ew-resize; touch-action: none; outline: 0; }
+.line { position: absolute; inset: 0 auto 0 var(--pull); z-index: 3; width: 3rem; margin-left: -1.5rem; cursor: ew-resize; touch-action: none; outline: 0; }
 .line::before { content: ""; position: absolute; inset: 0 calc(50% - 2px); background: var(--handle); }
 .line span { position: absolute; top: 49%; left: 50%; display: grid; place-items: center; width: 3.8rem; height: 3.8rem; border-radius: 50%; background: var(--handle); color: #fff; box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.3); transform: translate(clamp(-100% + 0.4rem, -50%, 0%), -50%); }
 .line:focus-visible span { outline: 3px solid var(--handle); outline-offset: 4px; }

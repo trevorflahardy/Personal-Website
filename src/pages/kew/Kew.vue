@@ -60,10 +60,11 @@ function send(text: string) {
     crew.value = staff(text);
     answer.value = example?.answer ?? 'Claude reads what they found and answers you.';
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Helpers finish in order, so nobody checks code before it's written.
     jobs.value = crew.value.map((agent, i) => {
         const script = example?.scripts[agent.id] ?? agent.script;
         const length = script.reduce((sum, [, line]) => sum + line.length + 14, 0);
-        return { agent, script, length, typed: still ? length : 0, pace: 1.05 + ((i * 7) % 5) * 0.16 };
+        return { agent, script, length, typed: still ? length : 0, pace: length / (130 + (i % AT_ONCE) * 38) };
     });
     if (!still) timer = window.setInterval(tick, 40);
 }
@@ -82,7 +83,7 @@ const plan = computed(() => {
         <header class="session">
             <div class="main">
                 <h1>kew</h1>
-                <p class="pitch">I wanted to use Claude for more without paying for more. So Kew hands the heavy work to models on my own computer, and Claude only reads the results.</p>
+                <p class="pitch">I wanted to use Claude for more without paying for more. So Kew hands the heavy work to models on my own computer, and Claude only plans it and checks the results.</p>
 
                 <div class="talk" aria-live="polite">
                     <p><b>&gt;</b> {{ request }}</p>
@@ -118,11 +119,11 @@ const plan = computed(() => {
         </section>
 
         <section class="why">
-            <h2>Can a small model do the job?</h2>
+            <h2>How far does a small model get?</h2>
             <div>
-                <p>That’s the other reason I built it. A model small enough for my computer isn’t as smart as Claude. I wanted to find out how far it gets when something smarter plans the work and checks it.</p>
+                <p>That’s the other reason I built it. A model small enough for my computer isn’t as smart as Claude. I wanted to try it with something smarter planning the work and checking it.</p>
                 <p>Up to four helpers work at the same time. There are eight kinds, and you can write your own.</p>
-                <p>I started it in April 2026. You need <a href="https://ollama.com" target="_blank" rel="noopener">Ollama</a> to run the models, then it’s one command in your project:</p>
+                <p>I started it in April 2026. You need Kew and <a href="https://ollama.com" target="_blank" rel="noopener">Ollama</a>, which runs the models. Then it’s one command in your project:</p>
                 <p class="command"><b>$</b> kew init</p>
                 <p><a href="https://github.com/trevorflahardy/kew" target="_blank" rel="noopener">Get Kew on GitHub</a></p>
             </div>

@@ -8,7 +8,7 @@ export interface Track { points: Point[]; d: string; label: Point; color: number
 export interface TransitMap { stations: Point[]; tracks: Track[]; box: { x: number; y: number; w: number; h: number } }
 
 const GAP = 1.9;
-const ROW = 1.35;
+const ROW = 1.7;
 const CORNER = 0.32;
 
 const gap = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);

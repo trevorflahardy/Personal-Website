@@ -104,6 +104,7 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
                 <div class="copy hero">
                     <h1>Baro</h1>
                     <p class="lead">A small round companion that feels the room around it. Nobody asked for one. I’m building it for fun, to see if I can make a whole device myself, from the circuit board up.</p>
+                    <p class="small">This is my 3D sketch of it. The sensors and screens work today. The eyes come next.</p>
                     <div class="try">
                         <p id="baro-room">Change the room and see how it takes it.</p>
                         <div class="choices" role="group" aria-labelledby="baro-room">
