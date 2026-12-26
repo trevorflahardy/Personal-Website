@@ -18,17 +18,18 @@ import { preview } from './chai-content';
         <ol>
             <li>
                 <h3>Python listens</h3>
-                <p>The bot is written with discord.py. It handles commands, buttons and account linking, and keeps accounts and privacy settings in PostgreSQL. It finds your cosmetics, applies your filters, and passes the list on.</p>
+                <p>The bot is written with discord.py. You link your Epic account once, and it keeps track of the link in PostgreSQL. When you ask for your locker, it finds your cosmetics and passes the list on.</p>
             </li>
             <li>
                 <h3>Rust draws</h3>
-                <p>A separate API, built on Axum, lays the pictures out across several threads. The merging is done by <a href="https://github.com/trevorflahardy/image-merger" target="_blank" rel="noreferrer">image-merger</a>, a crate I wrote for this. Redis remembers cosmetics that people ask for often.</p>
+                <p>A separate Rust service works out a grid that suits Discord, loads the art on several threads, and draws it all into one picture.</p>
             </li>
             <li>
                 <h3>Discord shows it</h3>
-                <p>The finished picture goes back to the bot, which posts it as a reply. Every part runs in its own Docker container, and new features reach a few servers before the rest.</p>
+                <p>The picture comes back as a reply. You can filter it by rarity, or page through it to see things up close.</p>
             </li>
         </ol>
+        <p class="more">Chai also shows the day’s item shop, your loadouts, your friends and your V-Bucks.</p>
         <p class="more"><a href="https://github.com/users/trevorflahardy/projects/11" target="_blank" rel="noreferrer">See what I’m planning next</a></p>
     </section>
 </template>
@@ -46,8 +47,8 @@ li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap:
 li + li { margin-top: clamp(2.5rem, 5vw, 4rem); }
 h3 { font-size: clamp(2rem, 3.6vw, 3.25rem); }
 li p { max-width: 42rem; font-size: 1.2rem; }
-.how a { color: #fff; font-weight: 500; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
 .more { margin-top: clamp(2.5rem, 5vw, 4rem); font-size: 1.2rem; }
+.more + .more { margin-top: 1rem; }
 .more a { display: inline-block; padding: 0.6rem 0; }
 
 @media (max-width: 52rem) {
