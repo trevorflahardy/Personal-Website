@@ -106,6 +106,7 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
                 <section class="chapter what">
                     <h1>Rootline</h1>
                     <p class="big">A website where a whole family builds its family tree together, each person adding the part they know.</p>
+                    <p class="why">I built it because there are too many of us. My family is so big that I kept losing track of who was who, so I wanted something I could send to relatives and then actually see how everyone fits.</p>
                 </section>
 
                 <section class="chapter">
@@ -267,9 +268,10 @@ canvas.ready { opacity: 1; }
 .chapter > * { pointer-events: auto; }
 .chapter > p, .chapter > div > p { max-width: 36rem; }
 .chapter h2 + p { margin-top: 0.8rem; }
-.what { grid-template-columns: auto 1fr; align-items: end; }
+.what { grid-template-columns: auto 1fr; align-items: end; row-gap: 1.1rem; }
 .big { font-size: clamp(1.5rem, 2.5vw, 2.4rem); line-height: 1.22; letter-spacing: -0.01em; text-wrap: balance; }
 .chapter > .big { max-width: 31em; }
+.what > .why { grid-column: 2; }
 
 .invites { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.1rem 0 0.9rem; }
 .invites button { min-height: 2.75rem; padding: 0 1.1rem 0.1rem; border-radius: 0.5rem; background: var(--tag); color: #2f1d33; font-weight: 500; cursor: pointer; transition: opacity 200ms ease; }
@@ -316,6 +318,7 @@ figcaption { margin-top: 0.9rem; font-size: 1.05rem; }
     .chapter { grid-template-columns: 1fr; gap: 0.7rem; padding: 0 1.25rem 1.4rem; }
     h1 { font-size: 3.4rem; }
     .big { font-size: 1.45rem; }
+    .what > .why { grid-column: 1; }
     .sentence { font-size: 2rem; }
     .related h2 { font-size: 1.5rem; }
     .invites { gap: 0.45rem; margin: 0.7rem 0 0.6rem; }
@@ -332,5 +335,6 @@ figcaption { margin-top: 0.9rem; font-size: 1.05rem; }
 /* Text fades as it scrolls up over the scene. */
 @supports (animation-timeline: view()) {
     .chapter > * { animation: clear-stage linear both; animation-timeline: view(block 62% 0px); animation-range: exit 0% exit 80%; }
+    .what > * { animation-timeline: view(block 54% 0px); }
 }
 </style>
