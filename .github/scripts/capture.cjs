@@ -8,7 +8,7 @@
 // Playwright must be resolvable, through NODE_PATH if it isn't installed here.
 //
 // 3D is slow without a GPU, so CI splits the work over several machines. With
-// SHARD=2/4 set, this does the second quarter of the work and writes it to a
+// SHARD=2/5 set, this does the second fifth of the work and writes it to a
 // part file. Then this command joins the parts:
 //
 //   node .github/scripts/capture.cjs --merge <parts folder> <output folder>
