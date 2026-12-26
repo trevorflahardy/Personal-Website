@@ -55,7 +55,7 @@ function handleProjectClick() {
                     :class="{
                         'bg-white/8 border border-white/10': route.name == 'profile'
                     }" @click="handleProjectClick()">
-                    <img src="/ProfilePic.png" alt="Trevor PFP"
+                    <img src="/profile-pic.webp" alt="Trevor PFP"
                         class="w-[44px] h-[44px] xl:w-[52px] xl:h-[52px] rounded-full object-cover flex-none ring-1 ring-white/10" />
 
                     <div>

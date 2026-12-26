@@ -45,6 +45,19 @@ Merging to `main` deploys the site, then publishes a GitHub release. The commit 
 
 The git tag is the source of truth for the version, so `package.json` stays at `0.0.0`.
 
+## Visual Previews
+
+Every pull request gets a visual preview: screenshots of each page in both themes on desktop and phone, plus recordings of the intro and of each page. Open the Visual Preview check on the pull request, then its summary, for the link. The check fails if a page throws an error or one of the site's files is missing.
+
+To make one locally, with Playwright available through `NODE_PATH`:
+
+```sh
+npm run build
+node .github/scripts/capture.cjs preview /p/kew
+```
+
+Leave out the route to capture every page.
+
 ## Previous Previews
 
 ## Progress Tracking
