@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { bakeStudio, createStage, smoothstep, type Softbox } from '@/lib/three-stage';
+import { bakeStudio, createStage, mergeByMaterial, smoothstep } from '@/lib/three-stage';
 import { createFace } from './baro-face';
 import { screens, type Mood, type PartId, type ScreenId } from './baro-content';
 
@@ -26,12 +26,13 @@ const TALL: Pose[] = [
     { x: 0, y: 0.2, size: 0.115, yaw: -0.95, pitch: 0.34, explode: 1 },
 ];
 
-const LIGHT: Record<Mood, { key: string; keyPower: number; env: number }> = {
-    calm: { key: '#fff8ec', keyPower: 1.9, env: 0.62 },
-    cold: { key: '#cfe4ff', keyPower: 1.9, env: 0.6 },
-    hot: { key: '#ffc58c', keyPower: 2.2, env: 0.6 },
-    stuffy: { key: '#f3e6b0', keyPower: 1.8, env: 0.6 },
-    dark: { key: '#8ea9ff', keyPower: 0.6, env: 0.17 },
+// `sky` and `floor` tint the light that bounces back off the room.
+const LIGHT: Record<Mood, { key: string; keyPower: number; env: number; sky: string; floor: string }> = {
+    calm: { key: '#fff8ec', keyPower: 2.3, env: 0.5, sky: '#c4dbe2', floor: '#e6ddc8' },
+    cold: { key: '#cfe4ff', keyPower: 2.1, env: 0.48, sky: '#8fb8ee', floor: '#d5e6fb' },
+    hot: { key: '#ffc58c', keyPower: 2.5, env: 0.45, sky: '#f0875c', floor: '#ffd08a' },
+    stuffy: { key: '#f3e6b0', keyPower: 1.9, env: 0.45, sky: '#b5ad78', floor: '#d6cb98' },
+    dark: { key: '#8ea9ff', keyPower: 0.55, env: 0.14, sky: '#1c2f5e', floor: '#141c33' },
 };
 
 const FOV = 26;
@@ -88,42 +89,43 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
     // A tall window on the left, a soft lamp overhead and a cool strip behind.
-    const bars: Softbox[] = [-1, 1].flatMap((x) => [-1, 1].map((y): Softbox => (
-        { at: [-7 + x * 1.15, 5 + y * 1.6, 8], size: [2.1, 3], color: '#fff6e6', power: 9 })));
     scene.environment = bakeStudio(renderer, '#3c4447', [
-        ...bars,
+        { at: [-8, 5, 7], size: [5, 7], color: '#fff2dc', power: 7 },
         { at: [2, 11, 1], size: [9, 5], color: '#fffaf2', power: 4.5 },
-        { at: [11, 1, -3], size: [2, 11], color: '#cfe2ff', power: 6 },
+        { at: [11, 1, -3], size: [2, 11], color: '#cfe2ff', power: 3.5 },
         { at: [0, -10, 4], size: [14, 9], color: '#d9e2df', power: 0.9 },
     ]);
 
     const key = new THREE.DirectionalLight('#fff4e2', 2.4);
-    key.position.set(-3.5, 5, 5.5);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
-    key.shadow.radius = 5;
-    key.shadow.normalBias = 0.03;
-    Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 18 });
+    key.shadow.radius = 4;
+    key.shadow.normalBias = 0.025;
+    // Redrawn only when the device turns or opens. See moveShadow().
+    renderer.shadowMap.autoUpdate = false;
     const rim = new THREE.DirectionalLight('#ffffff', 1.3);
     rim.position.set(4, 2, -4);
-    scene.add(key, key.target, rim);
+    const bounce = new THREE.HemisphereLight('#c4dbe2', '#e6ddc8', 0.7);
+    scene.add(key, key.target, rim, bounce);
 
     // ── Materials ───────────────────────────────────────────────────────────
-    // A little grain keeps the printed case from looking like bare CGI plastic.
+    // Fine layer lines and grain, as a 3D printer leaves on the case.
     const grain = document.createElement('canvas');
     grain.width = grain.height = 128;
     const gctx = grain.getContext('2d')!;
     const noise = gctx.createImageData(128, 128);
     for (let i = 0; i < noise.data.length; i += 4) {
-        const v = 118 + Math.random() * 20;
+        const row = Math.floor(i / 512);
+        const v = 118 + Math.sin((row / 8) * Math.PI * 2) * 34 + Math.random() * 18;
         noise.data.set([v, v, v, 255], i);
     }
     gctx.putImageData(noise, 0, 0);
     const grainMap = new THREE.CanvasTexture(grain);
     grainMap.wrapS = grainMap.wrapT = THREE.RepeatWrapping;
-    grainMap.repeat.set(9, 3);
+    grainMap.repeat.set(9, 4);
+    grainMap.anisotropy = 4;
 
-    const shellMat = new THREE.MeshStandardMaterial({ color: '#f2a900', roughness: 0.62, bumpMap: grainMap, bumpScale: 0.6 });
+    const shellMat = new THREE.MeshStandardMaterial({ color: '#f2a900', roughness: 0.5, bumpMap: grainMap, bumpScale: 0.5 });
     const gripMat = new THREE.MeshStandardMaterial({ color: '#2b3438', roughness: 0.86 });
     const metalMat = new THREE.MeshStandardMaterial({ color: '#c9ced1', roughness: 0.32, metalness: 1 });
     const boardMat = new THREE.MeshStandardMaterial({ color: '#0f5a4a', roughness: 0.5 });
@@ -136,11 +138,39 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
     const face = createFace();
     const faceTexture = new THREE.CanvasTexture(face.canvas);
     faceTexture.colorSpace = THREE.SRGBColorSpace;
-    faceTexture.anisotropy = 8;
-    const screenMat = new THREE.MeshPhysicalMaterial({
-        color: '#000000', roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05,
+    // Redrawn often, so skip the mipmaps.
+    faceTexture.generateMipmaps = false;
+    faceTexture.minFilter = THREE.LinearFilter;
+    // Black glass. Tone mapping would grey the picture behind it.
+    const screenMat = new THREE.MeshStandardMaterial({
+        color: '#000000', roughness: 0.12, toneMapped: false,
         emissive: '#ffffff', emissiveIntensity: 1, emissiveMap: faceTexture,
     });
+
+    // The glass is nearly flat, which magnifies the small environment map into a
+    // smear. So the window it reflects is worked out per pixel, and slides as
+    // the device turns.
+    const glare = { value: new THREE.Color() };
+    screenMat.onBeforeCompile = (shader) => {
+        shader.uniforms.glare = glare;
+        shader.fragmentShader = shader.fragmentShader
+            .replace('void main() {', `
+                uniform vec3 glare;
+                float windowAt(vec2 p, vec2 centre, vec2 halfSize) {
+                    vec2 q = (p - centre) / halfSize;
+                    q.x += q.y * 0.16;
+                    vec2 a = abs(q);
+                    vec2 pane = smoothstep(0.03, 0.09, a) * (1.0 - smoothstep(0.92, 1.0, a));
+                    return pane.x * pane.y * (0.75 + 0.25 * q.y);
+                }
+                void main() {`)
+            .replace('#include <opaque_fragment>', `
+                vec3 bounceDir = reflect(-normalize(vViewPosition), normalize(vNormal));
+                vec2 seen = bounceDir.xy / max(bounceDir.z, 0.05);
+                outgoingLight += glare * (windowAt(seen, vec2(-0.41, 0.05), vec2(0.085, 0.12))
+                    + 0.4 * windowAt(seen, vec2(0.37, 0.05), vec2(0.07, 0.1)));
+                #include <opaque_fragment>`);
+    };
 
     // ── Model ───────────────────────────────────────────────────────────────
     const stage = new THREE.Group(); // position and size
@@ -187,7 +217,7 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
     const screen = mesh(domeGeometry(0.835, 0.035), screenMat, 0, 0, 0.215);
     // A shallow dome that receives shadows shows stray lines at small sizes.
     screen.castShadow = screen.receiveShadow = false;
-    display.add(screen, disc(0.825, 0.05, chipMat, 0, 0, 0.188), disc(0.62, 0.03, metalMat, 0, 0, 0.15));
+    display.add(disc(0.825, 0.05, chipMat, 0, 0, 0.188), disc(0.62, 0.03, metalMat, 0, 0, 0.15));
     display.add(box(0.26, 0.2, 0.012, goldMat, 0, -0.62, 0.14));
 
     // Circuit board. The brain, sensors and GPS are separate so they can lift.
@@ -198,10 +228,11 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
         [0.02, -0.34, 0.05, 0.08], [-0.2, -0.24, 0.05, 0.05], [0.62, 0.02, 0.05, 0.09], [-0.66, 0.02, 0.05, 0.1],
     ];
     seeds.forEach(([x, y, w, h]) => board.add(box(w, h, 0.03, chipMat, x, y, 0.1)));
+    const speck = new THREE.BoxGeometry(0.03, 0.018, 0.014);
     for (let i = 0; i < 26; i++) {
         const a = i * 2.39996;
         const r = 0.2 + (i / 26) * 0.52;
-        board.add(box(0.03, 0.018, 0.014, i % 3 ? creamMat : goldMat, Math.cos(a) * r, Math.sin(a) * r, 0.092, 0.003));
+        board.add(mesh(speck, i % 3 ? creamMat : goldMat, Math.cos(a) * r, Math.sin(a) * r, 0.092));
     }
     board.add(box(0.3, 0.26, 0.035, metalMat, -0.02, -0.58, 0.1));
 
@@ -244,7 +275,9 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
     ].map((p) => new THREE.Vector3(...(p as [number, number, number]))), true);
     back.add(mesh(new THREE.TubeGeometry(cordCurve, 90, 0.028, 12, true), cordMat));
 
-    const insides: THREE.Object3D[] = [board, brain, sensors, gps, battery, ...display.children.filter((o) => o !== screen)];
+    layers.forEach((l) => mergeByMaterial(l.group));
+    const insides: THREE.Object3D[] = [board, brain, sensors, gps, battery, ...display.children];
+    display.add(screen);
 
     // Small parts share materials, so give each its own copy to light up.
     const glow = new Map<PartId, THREE.MeshStandardMaterial[]>();
@@ -268,13 +301,13 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
     fade.addColorStop(1, 'rgba(10,20,26,0)');
     pctx.fillStyle = fade;
     pctx.fillRect(0, 0, 128, 128);
-    const poolTexture = new THREE.CanvasTexture(pool);
-    const shade = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.7, 0.42),
-        new THREE.MeshBasicMaterial({ map: poolTexture, transparent: true, depthWrite: false, toneMapped: false }),
-    );
+    const shadeMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pool), transparent: true, depthWrite: false, toneMapped: false });
+    const shade = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 0.42), shadeMat);
     shade.position.set(0, -1.32, -0.6);
-    stage.add(shade);
+    // A wide, faint one on the wall behind, away from the window.
+    const cast = new THREE.Mesh(new THREE.PlaneGeometry(3.7, 3.7), shadeMat);
+    cast.position.set(0.34, -0.36, -1.4);
+    stage.add(cast, shade);
 
     // ── State ───────────────────────────────────────────────────────────────
     let mood: Mood = 'calm';
@@ -301,6 +334,24 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
         t.anisotropy = 8;
         textures.set(id, t);
         return t;
+    };
+
+    // The light travels with the device, so its shadow map stays tight and only
+    // needs redrawing when the device turns, opens or lifts a part.
+    const shadowKey = new Float32Array(9);
+    let shadowReach = 0;
+    const moveShadow = (scale: number) => {
+        key.target.position.copy(stage.position);
+        key.position.set(-3.5, 5, 5.5).add(stage.position);
+        const now = [turn.rotation.x, turn.rotation.y, turn.rotation.z, pose.explode, scale, ...[...lift.values()].slice(0, 4)];
+        if (!now.some((v, i) => Math.abs(v - shadowKey[i]) > 0.002)) return;
+        shadowKey.set(now);
+        renderer.shadowMap.needsUpdate = true;
+        const reach = scale * (1.75 + pose.explode * 1.1);
+        if (Math.abs(reach - shadowReach) < 0.01) return;
+        shadowReach = reach;
+        Object.assign(key.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 2, far: 15 });
+        key.shadow.camera.updateProjectionMatrix();
     };
 
     const poseAt = (t: number, out: Pose) => {
@@ -355,18 +406,20 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
         }
         // On phones the text sits where the shade would fall.
         shade.visible = camera.aspect >= 0.95;
-        (shade.material as THREE.MeshBasicMaterial).opacity = facing;
+        shadeMat.opacity = facing;
+        moveShadow(scale);
 
         const lit = LIGHT[mood];
         key.color.lerp(tint.set(lit.key), ease(3));
         key.intensity += (lit.keyPower - key.intensity) * ease(3);
         scene.environmentIntensity += (lit.env - scene.environmentIntensity) * ease(3);
-        rim.intensity = key.intensity * 0.55;
+        rim.intensity = key.intensity * 0.5;
+        glare.value.copy(key.color).multiplyScalar(key.intensity * 0.075);
+        bounce.color.lerp(tint.set(lit.sky), ease(3));
+        bounce.groundColor.lerp(tint.set(lit.floor), ease(3));
+        bounce.intensity = key.intensity * 0.32;
 
-        if (shownScreen === 'face') {
-            face.draw(dt, lookX, lookY, still);
-            faceTexture.needsUpdate = true;
-        }
+        if (shownScreen === 'face' && face.draw(dt, lookX, lookY, still)) faceTexture.needsUpdate = true;
     }
 
     // ── Pointer ─────────────────────────────────────────────────────────────
@@ -375,14 +428,15 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
     let px = 0;
     let py = 0;
     let holdTimer = 0;
-    const ray = new THREE.Raycaster();
-    const point = new THREE.Vector2();
+    let preload = 0;
 
     const overDevice = (e: PointerEvent) => {
         const r = canvas.getBoundingClientRect();
-        point.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-        ray.setFromCamera(point, camera);
-        return ray.intersectObject(turn, true).length > 0;
+        // A circle is close enough, and far cheaper than testing every triangle.
+        const { h } = view.viewSize();
+        const dx = e.clientX - r.left - r.width * (0.5 + pose.x);
+        const dy = e.clientY - r.top - r.height * (0.5 - pose.y);
+        return Math.hypot(dx, dy) < (r.height / h) * stage.scale.x * (1.05 + pose.explode * 0.8);
     };
 
     const onMove = (e: PointerEvent) => {
@@ -432,7 +486,11 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
     canvas.addEventListener('pointerup', onUp);
     canvas.addEventListener('pointercancel', onUp);
 
+    update(0, true);
+
     return {
+        ready: view.prepare(),
+        onTooSlow: view.onTooSlow,
         setMood(next: Mood) { mood = next; face.setMood(next); invalidate(); },
         setChapter(t: number) { if (t !== chapter) { chapter = t; invalidate(); } },
         setPart(next: PartId | null) { part = next; invalidate(); },
@@ -441,11 +499,13 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
             screenMat.emissiveMap = next === 'face' ? faceTexture : loadScreen(next);
             invalidate();
         },
-        preloadScreens() { screens.forEach((s) => loadScreen(s.id)); },
+        /** Fetches the screens once the page has settled. */
+        preloadScreens() { preload = window.setTimeout(() => screens.forEach((s) => loadScreen(s.id)), 1500); },
         shake() { shakeAt = clock; face.shake(); invalidate(); },
         setRunning: view.setRunning,
         dispose() {
             clearTimeout(holdTimer);
+            clearTimeout(preload);
             window.removeEventListener('pointermove', onMove);
             document.documentElement.removeEventListener('pointerleave', onLeave);
             canvas.removeEventListener('pointerdown', onDown);

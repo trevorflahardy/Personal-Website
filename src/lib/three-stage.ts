@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export interface StageOptions {
     reducedMotion: boolean;
@@ -10,16 +11,31 @@ export interface StageOptions {
 
 /** What a page's scene must offer for useScene to drive it. */
 export interface RunnableScene {
+    /** Resolves once the first frame can be drawn without a stall. */
+    ready: Promise<void>;
+    /** Called when even the lowest quality cannot keep up. */
+    onTooSlow(fn: () => void): void;
     setRunning(on: boolean): void;
     dispose(): void;
 }
 
+// Sharp enough on a 4K screen, without asking for four times the work of 1080p.
+const MAX_PIXELS = 2_200_000;
+const MIN_QUALITY = 0.5;
+/** Frames closer together than this are skipped, so a 144 Hz screen draws 72. */
+const MIN_FRAME_MS = 9.5;
+const SLOW_MS = 21;
+const TOO_SLOW_MS = 90;
+/** `?quality=full` keeps slow machines, such as CI, at full detail. */
+const pinned = () => new URLSearchParams(window.location.search).get('quality') === 'full';
+
 // The parts every project scene shares: a transparent renderer that fills its
 // canvas, one loop that can pause, and cleanup. With reduced motion there is no
-// loop, so call invalidate() after any change to draw a single frame.
+// loop, so call invalidate() after any change to draw a single frame. If frames
+// run late, the loop lowers the resolution until they don't.
 export function createStage(canvas: HTMLCanvasElement, options: StageOptions) {
     const { reducedMotion, update } = options;
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.shadowMap.enabled = true;
 
@@ -31,6 +47,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions) {
     let raf = 0;
     let queued = 0;
     let last = 0;
+    let quality = 1;
+    let samples: number[] = [];
+    let giveUp = () => {};
+    const governed = !reducedMotion && !pinned();
 
     const frame = (dt: number) => {
         update(dt, reducedMotion);
@@ -38,9 +58,23 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions) {
     };
     const loop = (t: number) => {
         raf = requestAnimationFrame(loop);
-        const dt = Math.min(0.05, Math.max(0, (t - last) / 1000));
+        const gap = t - last;
+        if (gap < MIN_FRAME_MS) return;
         last = t;
-        frame(dt);
+        frame(Math.min(0.05, gap / 1000));
+        if (governed) govern(gap);
+    };
+    const govern = (gap: number) => {
+        samples.push(gap);
+        if (samples.length < 24) return;
+        // The median ignores a single hitch from something else on the page.
+        const typical = samples.sort((a, b) => a - b)[12];
+        samples = [];
+        if (typical < SLOW_MS) return;
+        if (quality > MIN_QUALITY) {
+            quality = Math.max(MIN_QUALITY, quality * (typical > SLOW_MS * 2 ? 0.6 : 0.8));
+            resize();
+        } else if (typical > TOO_SLOW_MS) giveUp();
     };
     const invalidate = () => {
         if (!reducedMotion || queued) return;
@@ -51,11 +85,14 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions) {
         const w = canvas.clientWidth;
         const h = canvas.clientHeight;
         if (!w || !h) return;
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        const budget = Math.sqrt(MAX_PIXELS / (w * h));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2, budget) * quality);
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
-        invalidate();
+        // Resizing clears the canvas, so redraw before the browser paints it.
+        if (running && !reducedMotion) frame(0);
+        else invalidate();
     };
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
@@ -66,6 +103,11 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions) {
         scene,
         camera,
         invalidate,
+        onTooSlow(fn: () => void) { giveUp = fn; },
+        /** Compiles shaders off the main path. Call once everything is in the scene. */
+        async prepare() {
+            await renderer.compileAsync(scene, camera);
+        },
         /** World size of the view at a distance from the camera. */
         viewSize(distance = camera.position.z) {
             const h = 2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -75,7 +117,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions) {
             if (on !== running) {
                 running = on;
                 cancelAnimationFrame(raf);
-                if (on && !reducedMotion) { last = performance.now(); raf = requestAnimationFrame(loop); }
+                if (on && !reducedMotion) { last = performance.now(); samples = []; raf = requestAnimationFrame(loop); }
             }
             if (on) invalidate();
         },
@@ -99,6 +141,24 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions) {
             renderer.dispose();
         },
     };
+}
+
+// Joins a group's meshes into one per material, which cuts draw calls.
+export function mergeByMaterial(group: THREE.Group) {
+    const sets = new Map<THREE.Material, THREE.BufferGeometry[]>();
+    for (const o of [...group.children] as THREE.Mesh[]) {
+        o.updateMatrix();
+        const flat = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        flat.applyMatrix4(o.matrix);
+        const m = o.material as THREE.Material;
+        sets.set(m, [...(sets.get(m) ?? []), flat]);
+        group.remove(o);
+    }
+    for (const [material, geometries] of sets) {
+        const merged = new THREE.Mesh(mergeGeometries(geometries), material);
+        merged.castShadow = merged.receiveShadow = true;
+        group.add(merged);
+    }
 }
 
 export interface Softbox { at: [number, number, number]; size: [number, number]; color?: string; power: number }
