@@ -29,4 +29,4 @@ A command's `run` returns a function that describes the message. When reactive s
 - Every button does something. Don't add one that is only for show.
 - Avoid class names from `src/index.css` such as `body` and `subtitle`. They restyle the text.
 - The welcome text must tell someone who has never used Discord or Fortnite what the bot does. Explain a word like locker or scrim the first time.
-- Chai is how Trev learned to code. It grew out of exploring Epic's APIs. Say that in general terms and never describe endpoints. Don't claim people can invite it.
+- Chai is how Trev learned to code. It grew out of exploring Epic's APIs. Say that in general terms and never describe endpoints. Trev gave the invite link on the page. It stays below the mock, apart from the pretend commands.

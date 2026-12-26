@@ -31,9 +31,12 @@ const me = `${import.meta.env.BASE_URL}profile-pic.webp`;
 h2 { margin: 0.35rem 0 1.2rem; font-size: clamp(1.7rem, 2.8vw, 2.4rem); font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
 .text :slotted(p) { margin: 0 0 1rem; }
 .bot { justify-self: center; align-self: center; width: min(17rem, 80%); border-radius: 50%; }
-.links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 1.5rem 0 0; }
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; margin: 1.5rem 0 0; }
 .links :slotted(a) { padding: 0.4rem 0; color: #4752c4; text-decoration: underline; text-underline-offset: 0.2em; }
 :global(html.dark .bot-notes .links a) { color: #a9bbff; }
+.links :slotted(a.add) { padding: 0.65rem 1.2rem; border-radius: 0.5rem; background: #4752c4; color: #fff; font-weight: 500; text-decoration: none; }
+:global(html.dark .bot-notes .links a.add) { color: #fff; }
+.links :slotted(a.add:hover) { background: #3c45a5; }
 .links :slotted(a:focus-visible) { outline: 2px solid #5865f2; outline-offset: 3px; }
 @media (max-width: 56rem) {
     .post { grid-template-columns: 44px minmax(0, 1fr); gap: 0 0.9rem; }
