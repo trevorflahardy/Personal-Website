@@ -80,6 +80,14 @@ jobs:
         with:
           node-version: 26
 
+      # Versions count up from v4.0.0, the last commit before releases began.
+      - name: Create Starting Tag
+        run: |
+          if ! git rev-parse --verify --quiet refs/tags/v4.0.0; then
+            git tag v4.0.0 0b914e6701d6728efc427f1ce81257185d2e1176
+            git push origin refs/tags/v4.0.0
+          fi
+
       # Tags the deployed commit and publishes a GitHub release when the commits
       # since the last tag include a feat, a fix, a perf or a breaking change.
       - name: Publish Release
