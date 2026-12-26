@@ -11,9 +11,9 @@ const links = [
 </script>
 
 <template>
-    <div class="flex h-full flex-col overflow-y-auto no-scrollbar p-6 pr-12 md:p-12 md:pr-20">
-        <h2 class="text-4xl font-semibold tracking-tight text-white md:text-5xl">Where I’ve worked</h2>
-        <div class="my-auto grid gap-8 py-8 md:grid-cols-[17rem_1fr] md:gap-14">
+    <div class="flex h-full flex-col overflow-y-auto no-scrollbar p-6 pr-12 @2xl:px-10 @2xl:py-8 @2xl:pr-14 @4xl:p-12 @4xl:pr-20">
+        <h2 class="text-4xl font-semibold tracking-tight text-white @4xl:text-5xl">Where I’ve worked</h2>
+        <div class="my-auto grid gap-8 py-6 @xl:grid-cols-[12.5rem_1fr] @4xl:grid-cols-[17rem_1fr] @4xl:gap-14">
             <div class="flex flex-col" role="tablist" aria-label="Employers" aria-orientation="vertical">
                 <button v-for="(job, i) in jobs" :id="`job-tab-${i}`" :key="job.company" type="button" role="tab" :aria-selected="i === chosen"
                     aria-controls="job-detail" class="cursor-pointer rounded-xl px-4 py-2.5 text-left text-base transition-colors"
@@ -21,7 +21,7 @@ const links = [
                     {{ job.company }}
                 </button>
             </div>
-            <div id="job-detail" role="tabpanel" :aria-labelledby="`job-tab-${chosen}`" class="max-w-2xl md:min-h-[22rem]">
+            <div id="job-detail" role="tabpanel" :aria-labelledby="`job-tab-${chosen}`" class="max-w-2xl @xl:min-h-[22rem]">
                 <article v-for="role in jobs[chosen].roles" :key="role.title" class="mb-7 last:mb-0">
                     <h3 class="text-xl font-medium text-white">{{ role.title }}</h3>
                     <p class="mt-0.5 text-sm text-white/65">{{ role.period }}</p>

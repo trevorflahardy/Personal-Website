@@ -19,6 +19,7 @@ The visitor is sitting in the room. As they scroll they stand up and look down o
 - **Something happens everywhere**: on scroll, on its own, and when the visitor presses the button.
 - **The near side stays low**, so nothing stands between the camera and a stop.
 - **Words are solid 3D**, white Inter Display with a thin edge and a soft shadow behind, and turn to face the camera. No chunky outlines or rounded fonts. SF Pro's licence does not allow it here. One callout is lit at a time.
+- **The window floats in the room** on wide screens. Its place is `--window-x`, `-y`, `-w` and `-h` in `src/index.css`, which the intro film's last frame must match. Panels inside it use container sizes (`@2xl:`), not screen sizes.
 - Page text stays in the DOM, in the window. Keep it to a title and two sentences per stop.
 
 ## Files
