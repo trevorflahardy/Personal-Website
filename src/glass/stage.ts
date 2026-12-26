@@ -14,6 +14,8 @@ import {
 import { GlassPane, type GlassLook } from "./pane";
 import { connectPanes, type GlassPaneOptions } from "./registry";
 import { Room, type Theme } from "./room";
+import { connectTable, table } from "@/worlds/state";
+import type { Table } from "@/worlds/table";
 
 // The WebGL stage: the room, the panes in front of it, and the light. The
 // camera is set so that the plane z = 0 lines up with the page, one unit to
@@ -63,6 +65,8 @@ const LIGHT: Record<Theme, ThemeLight> = {
         pointerPower: 0.75,
     },
 };
+
+const WHOLE_ROOM = { lean: 0, zoom: 1, u: 0.5, v: 0.5 };
 
 export interface StageOptions {
     canvas: HTMLCanvasElement;
@@ -122,6 +126,8 @@ export class GlassStage {
     private scroll = 0;
     private scrollTarget = 0;
     private sweep = 1;
+    private table: Table | null = null;
+    private tableOpen = false;
 
     constructor(private readonly options: StageOptions) {
         this.renderer = new WebGLRenderer({
@@ -148,7 +154,9 @@ export class GlassStage {
                 add: (el, pane) => this.addPane(el, pane),
                 remove: (el) => this.removePane(el),
             }),
+            connectTable((open) => this.setTable(open)),
         );
+        table.wake = () => this.invalidate();
         this.listen();
         this.resize();
     }
@@ -164,6 +172,21 @@ export class GlassStage {
         this.options.onReady();
         this.invalidate();
         this.room.load(later).then(() => this.invalidate(), () => {});
+    }
+
+    /** The worlds on the coffee table load only when the home page wants them. */
+    private async setTable(open: boolean) {
+        this.tableOpen = open;
+        if (open && !this.table) {
+            const { Table } = await import("@/worlds/table");
+            if (this.tableOpen && !this.table) {
+                this.table = new Table(this.renderer, this.options.still, () => this.invalidate());
+            }
+        } else if (!open && this.table) {
+            this.table.dispose();
+            this.table = null;
+        }
+        this.invalidate();
     }
 
     async setTheme(theme: Theme) {
@@ -199,6 +222,8 @@ export class GlassStage {
         this.observer.disconnect();
         this.teardown.forEach((fn) => fn());
         this.panes.forEach((pane) => pane.dispose());
+        table.wake = () => {};
+        this.table?.dispose();
         this.room.dispose();
         this.environments.day.dispose();
         this.environments.night.dispose();
@@ -250,7 +275,20 @@ export class GlassStage {
             this.room.mesh.position.x = -pointer.x * 11;
             this.room.mesh.position.y = pointer.y * 8;
         }
+        const { width, height } = this;
+        const worlds = this.table;
+        if (worlds) {
+            if (worlds.update(now, dt, smooth(clamp01(this.night)), this.scene.environment)) moving = true;
+            this.room.focus(worlds.framing(width, height, this.room.picture(width, height)));
+        } else {
+            this.room.focus(WHOLE_ROOM);
+        }
         this.renderer.render(this.scene, this.camera);
+        if (worlds?.visible) {
+            const near = CAMERA_DISTANCE / (CAMERA_DISTANCE + ROOM_DEPTH);
+            const { x, y } = this.room.mesh.position;
+            worlds.render(this.room.view(width, height, x * near, -y * near), width, height);
+        }
         return moving;
     }
 
@@ -308,7 +346,11 @@ export class GlassStage {
         const born = easeOut(clamp01((now - pane.bornAt) / 1100));
         // A pane squeezed to nothing (the sidebar closing) thins to clear air.
         const room = smooth(clamp01((rect.width - 40) / 140));
-        pane.presence = born * room;
+        // A pane can also be told to melt away while its element stays.
+        const wanted = "glassOff" in pane.element.dataset ? 0 : 1;
+        pane.solid = still ? wanted : pane.solid + (wanted - pane.solid) * ease;
+        if (Math.abs(wanted - pane.solid) < 0.004) pane.solid = wanted;
+        pane.presence = born * room * pane.solid;
 
         const cx = rect.left + rect.width / 2 - width / 2;
         const cy = height / 2 - rect.top - rect.height / 2;
@@ -330,7 +372,7 @@ export class GlassStage {
         pane.group.rotation.set(pane.tiltX + (1 - born) * -0.12, pane.tiltY, 0);
 
         pane.shade(this.look, this.frost(), pointer.x);
-        return born < 1 || Math.abs(tx - pane.tiltX) + Math.abs(ty - pane.tiltY) > 0.0001;
+        return born < 1 || pane.solid !== wanted || Math.abs(tx - pane.tiltX) + Math.abs(ty - pane.tiltY) > 0.0001;
     }
 
     /** Panes arrive left to right. */
@@ -352,6 +394,7 @@ export class GlassStage {
     private addPane(el: HTMLElement, options: GlassPaneOptions) {
         const radius = options.radius ?? (parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0);
         const pane = new GlassPane(el, Math.min(radius, 400), options.bevel ?? 18);
+        if ("glassOff" in el.dataset) pane.solid = 0;
         this.panes.set(el, pane);
         this.scene.add(pane.group);
         this.observer.observe(el);
@@ -434,6 +477,7 @@ export class GlassStage {
             this.pointer.tx = (event.clientX / this.width) * 2 - 1;
             this.pointer.ty = (event.clientY / this.height) * 2 - 1;
             this.pointer.glowTarget = 1;
+            this.table?.point(this.pointer.tx, this.pointer.ty);
             this.invalidate();
         });
         on(window, "pointerdown", () => {

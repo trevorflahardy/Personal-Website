@@ -181,6 +181,8 @@ export class GlassPane {
     height = 0;
     /** 0 is no glass at all and 1 is the finished pane. */
     presence = 0;
+    /** Eases to 0 while the element is marked `data-glass-off`. */
+    solid = 1;
     bornAt = -1;
     tiltX = 0;
     tiltY = 0;

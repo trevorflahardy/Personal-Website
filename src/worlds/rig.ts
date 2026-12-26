@@ -1,0 +1,89 @@
+import { Quaternion, Vector3, type Object3D } from "three";
+
+// Poses the small people. Limb lengths match LIMBS in
+// tools/table-worlds/person.py. A limb points down its pivot's -Y at rest.
+
+const THIGH = 0.44;
+const SHIN = 0.44;
+const UPPER_ARM = 0.29;
+const FOREARM = 0.29;
+export const STANDING_HIPS = THIGH + SHIN + 0.08;
+const ANKLE = 0.08;
+
+const DOWN = new Vector3(0, -1, 0);
+const direction = new Vector3();
+const bend = new Vector3();
+const joint = new Vector3();
+const local = new Vector3();
+const inverse = new Quaternion();
+
+type Side = "l" | "r";
+
+export class Person {
+    readonly root: Object3D;
+    readonly hips: Object3D;
+    readonly torso: Object3D;
+    readonly head: Object3D;
+    private readonly parts: Record<string, Object3D> = {};
+
+    constructor(scene: Object3D, name: string) {
+        const find = (part: string) => {
+            const found = scene.getObjectByName(part);
+            if (!found) throw new Error(`The model has no "${part}".`);
+            return found;
+        };
+        this.root = find(name);
+        this.hips = find(`${name}_hips`);
+        this.torso = find(`${name}_torso`);
+        this.head = find(`${name}_head`);
+        for (const side of ["l", "r"]) {
+            for (const part of ["arm", "forearm", "leg", "shin", "foot"]) {
+                this.parts[`${part}_${side}`] = find(`${name}_${part}_${side}`);
+            }
+        }
+    }
+
+    /**
+     * Points a hand at a place given in the space of the whole figure. The
+     * torso must already be posed. `pole` is the way the elbow bends.
+     */
+    reach(side: Side, target: Vector3, pole = new Vector3(0, -0.4, -1)) {
+        this.root.updateWorldMatrix(true, true);
+        local.copy(target);
+        this.root.localToWorld(local);
+        this.torso.worldToLocal(local);
+        solve(this.parts[`arm_${side}`], this.parts[`forearm_${side}`], local, UPPER_ARM, FOREARM, pole);
+    }
+
+    /** Plants a foot at (x, z) on the floor, with the knee bending forward. */
+    plant(side: Side, x: number, z: number, lift = 0) {
+        this.root.updateWorldMatrix(true, true);
+        local.set(x, ANKLE + lift, z);
+        this.root.localToWorld(local);
+        this.hips.worldToLocal(local);
+        const leg = this.parts[`leg_${side}`];
+        const shin = this.parts[`shin_${side}`];
+        solve(leg, shin, local, THIGH, SHIN, FORWARD);
+        // Keep the sole flat.
+        const foot = this.parts[`foot_${side}`];
+        foot.quaternion.copy(leg.quaternion).multiply(shin.quaternion).premultiply(this.hips.quaternion).invert();
+    }
+}
+
+const FORWARD = new Vector3(0, 0.1, 1);
+
+/** Bends a two-part limb so that its end lands on `target`. */
+function solve(upper: Object3D, lower: Object3D, target: Vector3, a: number, b: number, pole: Vector3) {
+    direction.copy(target).sub(upper.position);
+    const length = Math.min(direction.length(), (a + b) * 0.999);
+    direction.normalize();
+    const cos = (a * a + length * length - b * b) / (2 * a * length);
+    const angle = Math.acos(Math.min(1, Math.max(-1, cos)));
+    bend.copy(pole).addScaledVector(direction, -pole.dot(direction)).normalize();
+    joint.copy(direction).multiplyScalar(Math.cos(angle)).addScaledVector(bend, Math.sin(angle));
+    upper.quaternion.setFromUnitVectors(DOWN, joint);
+    joint.multiplyScalar(a);
+    bend.copy(direction).multiplyScalar(length).sub(joint).normalize();
+    bend.applyQuaternion(inverse.copy(upper.quaternion).invert());
+    lower.quaternion.setFromUnitVectors(DOWN, bend);
+}

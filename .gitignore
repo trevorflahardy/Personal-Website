@@ -42,3 +42,6 @@ playwright/.cache/
 
 # Visual previews
 preview/
+
+# Python
+__pycache__/
