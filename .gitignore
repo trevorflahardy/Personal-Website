@@ -39,3 +39,6 @@ build/
 test-results/
 playwright-report/
 playwright/.cache/
+
+# Visual previews
+preview/
