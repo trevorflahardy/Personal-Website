@@ -15,7 +15,7 @@ import { routerLinkName as ppRouterName } from './pages/pickle-pockets/info';
 // directly on that page, the boot veil stays up until they are ready.
 const routes = [
     // The main page of the app. Shows my profile.
-    { path: "/", name: profileRouterName, component: () => import('@/pages/profile/Profile.vue'), meta: { bootImages: ['/ProfilePic.png'] } },
+    { path: "/", name: profileRouterName, component: () => import('@/pages/profile/Profile.vue'), meta: { bootImages: ['/profile-pic.webp'] } },
     // NOTE: Maybe make these dynamic in the future?
     { path: "/p/chai", name: chaiRouterName, component: () => import('@/pages/chai/Chai.vue'), meta: { fullBleed: true } },
     { path: "/p/docuflow", name: docuflowRouterName, component: () => import('@/pages/docuflow/Docuflow.vue'), meta: { fullBleed: true } },
