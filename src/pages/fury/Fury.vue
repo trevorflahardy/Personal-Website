@@ -1,49 +1,52 @@
 <script setup lang="ts">
-import '@fontsource-variable/grandstander';
-import ClubNight from './ClubNight.vue';
-import RealThing from './RealThing.vue';
-import { useLenis } from '@/composables/useLenis';
-
-useLenis();
+import FuryBackground from './FuryBackground.vue';
+import FuryMarquee from './FuryMarquee.vue';
+import FuryCoin from './FuryCoin.vue';
+import FuryHud from './FuryHud.vue';
+import FuryOrigin from './FuryOrigin.vue';
+import FurySystems from './FurySystems.vue';
+import FuryCredits from './FuryCredits.vue';
+import FuryFooter from './FuryFooter.vue';
 </script>
 
 <template>
-    <article class="fury">
-        <ClubNight />
-        <RealThing />
-    </article>
+    <div class="fury-cabinet">
+        <FuryBackground />
+        <FuryMarquee />
+        <FuryCoin />
+        <FuryHud />
+        <FuryOrigin />
+        <FurySystems />
+        <FuryCredits />
+        <FuryFooter />
+    </div>
 </template>
 
 <style scoped>
-.fury {
-    --ink: #1a1426;
-    --line: #1a1426;
-    --sky: #ff9d4d;
-    --dot: #ff8a33;
-    --paper: #ffffff;
-    --bubble: #ffffff;
-    --chip: #ffd84d;
-    --on-chip: #1a1426;
-    --cyan: #4edbfc;
+.fury-cabinet {
+    --bg: #0a0514;
+    --bg-2: #1a0a2e;
+    --ink: #e8f9ff;
+    --mute: rgba(232, 249, 255, 0.55);
+    --faint: rgba(232, 249, 255, 0.28);
+    --neon: #ff2d7a;
+    --neon-2: #4edbfc;
+    --gold: #ffd447;
+    --rule: rgba(78, 219, 252, 0.25);
 
-    background: var(--paper);
+    position: relative;
+    width: 100%;
+    min-height: 100vh;
+    background: var(--bg);
     color: var(--ink);
-    font-family: "Grandstander Variable", system-ui, sans-serif;
-    font-size: 1.2rem;
-    line-height: 1.45;
+    font-family: "Press Start 2P", "VT323", "SF Mono", ui-monospace, monospace;
+    overflow: hidden;
 }
 
-:global(html.dark .fury) {
-    --ink: #fff8ee;
-    --line: #0c0a1c;
-    --sky: #a63a4e;
-    --dot: #96304a;
-    --paper: #2a2450;
-    --bubble: #3a3270;
+/* Restore the dashed rule between successive .fury-act sections. Because each
+   Act is its own component, the "+ .fury-act" sibling selector can't cross
+   the component boundary, so we use :deep() to target rendered sections. */
+.fury-cabinet :deep(.fury-act + .fury-act) {
+    border-top: 1px dashed var(--rule);
 }
-
-:where(.fury) :deep(:where(h1, h2)) { margin: 0; font-weight: 600; line-height: 1; letter-spacing: -0.02em; text-wrap: balance; }
-:where(.fury) :deep(:where(h1)) { font-weight: 800; }
-:where(.fury) :deep(:where(p, figure)) { margin: 0; }
-.fury :deep(:focus-visible) { outline: 4px solid var(--ink); outline-offset: 3px; }
 </style>

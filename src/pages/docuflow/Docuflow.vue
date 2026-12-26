@@ -1,50 +1,51 @@
 <script setup lang="ts">
-import '@fontsource-variable/literata';
-import '@fontsource-variable/literata/wght-italic.css';
-import '@fontsource-variable/spline-sans-mono';
-import { computed, ref } from 'vue';
-import { useLenis } from '@/composables/useLenis';
-import { useTheme } from '@/composables/useTheme';
-import DocuflowDesk from './DocuflowDesk.vue';
-import DocuflowNotes from './DocuflowNotes.vue';
-import { accents } from './docuflow-data';
-import { blend, inkOn } from './press';
-
-useLenis();
-const { isDark } = useTheme();
-
-// The accent colours the whole page, the way it does in a Docuflow site.
-const accent = ref(accents[0].value);
-const wall = computed(() => (isDark.value ? blend('#120b0a', accent.value, 0.2) : accent.value));
-const colors = computed(() => ({ '--accent': accent.value, '--on-accent': inkOn(accent.value), '--wall': wall.value, '--ink': isDark.value ? '#fbeee9' : inkOn(wall.value) }));
+import DocuflowBackground from './DocuflowBackground.vue';
+import EditorSection from './EditorSection.vue';
+import StepsSection from './StepsSection.vue';
+import ShotsSection from './ShotsSection.vue';
+import TechSection from './TechSection.vue';
 </script>
 
 <template>
-    <article class="docuflow" :class="{ night: isDark }" :style="colors">
-        <DocuflowDesk v-model:accent="accent" />
-        <DocuflowNotes />
-    </article>
+    <div class="docuflow-world">
+        <DocuflowBackground />
+
+        <EditorSection />
+
+        <div class="docuflow-sections">
+            <StepsSection />
+            <ShotsSection />
+            <TechSection />
+        </div>
+    </div>
 </template>
 
 <style scoped>
-.docuflow {
-    --mono: "Spline Sans Mono Variable", ui-monospace, monospace;
-    --sheet: #ffffff;
-    --sheet-ink: #1c0f0a;
+.docuflow-world {
+    --paper: #f3efe7;
+    --paper-2: #ece6d8;
+    --ink: #1a1d24;
+    --ink-2: #303540;
+    --mute: #6a6f7a;
+    --rule: rgba(26, 29, 36, 0.12);
+    --accent: #2f6bff;
+    --accent-soft: #e6eeff;
+    --accent-ink: #0b2b7a;
+    --syntax-heading: #8b2a1f;
+    --syntax-punct: #a87e2a;
+    --syntax-str: #2a6b3b;
 
-    background: var(--wall);
+    position: relative;
+    width: 100%;
+    min-height: 100vh;
+    background: var(--paper);
     color: var(--ink);
-    font-family: "Literata Variable", Georgia, serif;
-    font-size: 1.1875rem;
-    line-height: 1.55;
-    transition: background-color 350ms ease, color 350ms ease;
+    font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+    overflow-y: auto;
 }
-.docuflow.night { --sheet: #221c1a; --sheet-ink: #f6eee8; }
 
-:where(.docuflow) :deep(:where(h1, h2, h3, h4, h5, h6)) { margin: 0; font-weight: 500; line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
-:where(.docuflow) :deep(:where(h1)) { font-weight: 700; }
-:where(.docuflow) :deep(:where(h2)) { font-size: clamp(2.2rem, 4.6vw, 4rem); }
-:where(.docuflow) :deep(:where(p, ul, ol, blockquote, pre)) { margin: 0; }
-.docuflow :deep(:focus-visible) { outline: 3px solid currentColor; outline-offset: 3px; }
-@media (prefers-reduced-motion: reduce) { .docuflow { transition: none; } }
+.docuflow-sections {
+    position: relative;
+    z-index: 1;
+}
 </style>

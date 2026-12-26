@@ -1,80 +1,64 @@
-// The starter files. Status lines follow the goals in the project's README.
-export const files = [
+export const initialMarkdown = `# Docuflow
+
+> Write MDX. Run a command. Ship docs.
+
+## Why it exists
+
+Documentation tools force you to choose between **flexibility** and **simplicity**. Docuflow refuses the trade — it is *both*, by design.
+
+\`\`\`bash
+$ npx docuflow init
+$ npx docuflow build
+\`\`\`
+
+<h2> Pillars </h2>
+
+- Author in MDX — Markdown + JSX.
+- Built on React + Vite (HMR in milliseconds).
+- Single CLI, zero webpack configs.
+- Static output — deploy anywhere.
+
+## Status
+
+Docuflow is in early development. Some features represent the planned final state — they are still being built.
+
+[→ github.com/trevorflahardy/docuflow](https://github.com/trevorflahardy/docuflow)
+`;
+
+export interface Step {
+    n: string;
+    title: string;
+    body: string;
+    bodyHtml?: string;
+}
+
+export const steps: Step[] = [
     {
-        id: 'home', name: 'home.mdx', text: `# Docuflow
-
-It turns a folder of Markdown into a docs site. **You’re editing its front page.** Type here and watch the page set itself.
-
-> Click any piece of the page to find the line that made it.
-
-## How it works
-
-1. Drop some \`.mdx\` files in a folder.
-2. Each one becomes a page with a place in the sidebar.
-3. The browser does the parsing, so there’s no waiting on a build.
-
-\`\`\`
-git clone https://github.com/trevorflahardy/docuflow
-cd docuflow
-npm install && npm run dev
-\`\`\`
-`,
+        n: '01',
+        title: 'Author in MDX',
+        body: "Write prose in Markdown, drop in JSX components when static text won't cut it. Import shared React components, embed interactive examples, keep docs alive alongside the code.",
     },
     {
-        id: 'status', name: 'status.mdx', text: `# How far it got
-
-I started Docuflow in July 2024 and stopped that September. **It isn’t finished**, and the README says so too.
-
-- [x] Markdown and MDX pages
-- [x] A sidebar built from your folders
-- [x] One accent colour for the whole site
-- [ ] Links in the header, half done
-- [ ] Your own pages outside the docs
-- [ ] A command that builds your site
-
-> That last one matters most. There’s no \`docuflow\` to install yet, so for now you clone the project and run it.
-
-What’s there is written in React, with *MDX* and Tailwind.
-
-## What I wanted next
-
-My own Markdown parser, with variables, LaTeX and code that runs on the page.
-`,
+        n: '02',
+        title: 'Instant hot reload',
+        body: "Vite's HMR means every keystroke reflects in the browser in milliseconds — no full refresh, no lost scroll position, no waiting.",
     },
     {
-        id: 'try', name: 'try-this.mdx', text: `# Every kind of block
-
-Words can be **bold**, *slanted*, ~~wrong~~ or \`code\`.
-
-## Lists
-
-- Things in a row
-- One more thing
-  - Something underneath
-
-| Type | Get |
-| --- | --- |
-| \`# Title\` | A heading |
-| \`> Words\` | A quote |
-
----
-
-\`\`\`js
-const page = markdown.map(settle);
-\`\`\`
-
-<Button>MDX parts look like this</Button>
-`,
+        n: '03',
+        title: 'One command to ship',
+        body: '',
+        bodyHtml: '<code class="ds-inline-code">docuflow build</code> emits a folder of HTML, CSS, and JS. Drop it on GitHub Pages, Netlify, Vercel, S3, or a Raspberry Pi in your closet.',
     },
 ];
 
-// The first one is the accent in the real project's config file.
-export const accents = [
-    { name: 'Vermilion', value: '#ff1e00' },
-    { name: 'Marigold', value: '#ffab00' },
-    { name: 'Fern', value: '#3dbb6c' },
-    { name: 'Sky', value: '#58a6ff' },
-    { name: 'Ink blue', value: '#1f2f8f' },
-];
+export interface TechItem {
+    name: string;
+    desc: string;
+}
 
-export const repo = 'https://github.com/trevorflahardy/docuflow';
+export const tech: TechItem[] = [
+    { name: 'React 19', desc: 'Component model for dynamic doc islands — tabs, code playgrounds, interactive diagrams.' },
+    { name: 'Vite 6', desc: 'Sub-100ms HMR, tree-shaking, and production builds. Zero webpack config — ever.' },
+    { name: 'MDX 3', desc: 'Markdown that compiles to JSX. Import components, export data, keep prose readable.' },
+    { name: 'Static output', desc: 'Pure HTML/CSS/JS. No server required. Serve from any CDN or static host.' },
+];
