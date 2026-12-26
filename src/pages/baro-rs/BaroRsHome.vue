@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import '@fontsource-variable/gabarito';
+import { useTemplateRef } from 'vue';
 import BaroStage from './BaroStage.vue';
 import BaroNotes from './BaroNotes.vue';
 import { useLenis } from '@/composables/useLenis';
+import { useSectionSnap } from '@/composables/useSectionSnap';
 
-useLenis();
+const page = useTemplateRef<HTMLElement>('page');
+const scroll = useLenis();
+useSectionSnap(() => scroll.lenis, () => page.value?.querySelectorAll<HTMLElement>('.snap') ?? []);
 </script>
 
 <template>
-    <article class="baro">
+    <article ref="page" class="baro">
         <BaroStage />
         <BaroNotes />
     </article>
@@ -36,8 +40,8 @@ useLenis();
 
 :where(.baro) :deep(:where(h1, h2)) {
     margin: 0;
-    font-weight: 700;
-    line-height: 1;
+    font-weight: 500;
+    line-height: 1.05;
     letter-spacing: -0.025em;
     text-wrap: balance;
 }
