@@ -27,7 +27,7 @@ const routes = [
     { path: '/p/rootline', name: rootlineRouterName, component: () => import('@/pages/rootline/Rootline.vue'), meta: { fullBleed: true } },
     { path: '/p/slice-guard', name: sliceGuardRouterName, component: () => import('@/pages/slice-guard/SliceGuard.vue'), meta: { fullBleed: true } },
     { path: '/p/regviz', name: regVizRouterName, component: () => import('@/pages/regviz/RegViz.vue'), meta: { fullBleed: true } },
-    { path: '/p/pickle-pockets', name: ppRouterName, component: () => import('@/pages/pickle-pockets/PicklePockets.vue') },
+    { path: '/p/pickle-pockets', name: ppRouterName, component: () => import('@/pages/pickle-pockets/PicklePockets.vue'), meta: { fullBleed: true } },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/pages/NotFound.vue') },
 ]
 
