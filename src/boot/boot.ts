@@ -12,6 +12,8 @@ import type { Router } from 'vue-router';
 const ASSET_CEILING_MS = 20_000;
 /** First visit only: long enough for the core to finish blooming awake. */
 const MIN_WAKE_MS = 900;
+/** Lets the ring visibly close before it bursts. Covers the `.boot-arc` transition. */
+const RING_CLOSE_MS = 220;
 /** Quiet boots (repeat visit / reduced motion) stay invisible this long.
     Keep in sync with the `.boot--quiet` delay in index.html. */
 const QUIET_DELAY_MS = 300;
@@ -148,6 +150,7 @@ export async function startBoot(router: Router, screenAssets: () => string[]) {
 		return;
 	}
 
+	if (!quiet) await wait(RING_CLOSE_MS);
 	veil.dataset.state = 'reveal';
 	// Mount partway through the burst so the already-decoded room comes up through
 	// the light, and entrance animations play as the veil clears.
