@@ -119,7 +119,6 @@ function handleDismiss() {
     padding: 1.1rem 1.25rem;
     background: rgba(20, 20, 30, 0.72);
     backdrop-filter: blur(24px) saturate(1.4);
-    -webkit-backdrop-filter: blur(24px) saturate(1.4);
     border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 1rem;
     box-shadow:

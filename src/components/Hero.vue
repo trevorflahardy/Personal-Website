@@ -186,7 +186,6 @@ html:not(.dark) .scroll-progress {
 	border: 1px solid rgba(255, 255, 255, 0.14);
 	border-radius: 9999px;
 	backdrop-filter: blur(12px) saturate(1.2);
-	-webkit-backdrop-filter: blur(12px) saturate(1.2);
 	box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
 	cursor: pointer;
 	transition: transform 200ms ease, background 200ms ease, border-color 200ms ease, color 200ms ease;
