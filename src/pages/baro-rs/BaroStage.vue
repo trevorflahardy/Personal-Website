@@ -278,4 +278,9 @@ h1 { font-weight: 700; font-size: clamp(6rem, 15vw, 14rem); line-height: 0.8; le
 @media (prefers-reduced-motion: reduce) {
     .journey, .stage, .device, .detail, .choices button { transition: none; }
 }
+
+/* Text fades as it scrolls up over the scene. */
+@supports (animation-timeline: view()) {
+    @media (max-aspect-ratio: 95/100) { .copy > * { animation: clear-stage linear both; animation-timeline: view(block 38% 0px); animation-range: exit 0% exit 80%; } }
+}
 </style>

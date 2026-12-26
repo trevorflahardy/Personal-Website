@@ -865,6 +865,11 @@ html.gl-glass [data-glass-pane] > .glass-thick::after {
   display: none;
 }
 
+/* For text that scrolls up over a pinned 3D scene. Used with a view timeline. */
+@keyframes clear-stage {
+  to { opacity: 0; }
+}
+
 @layer utilities {
   .no-scrollbar::-webkit-scrollbar {
     display: none;
