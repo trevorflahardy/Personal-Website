@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { useScene } from '@/composables/useScene';
 import { useTheme } from '@/composables/useTheme';
-import type { BaroScene } from './baro-scene';
 import {
     moods, parts, screens, shakeReaction, wakeReaction,
     type Mood, type PartId, type ScreenId,
@@ -12,8 +12,18 @@ const { isDark } = useTheme();
 const root = useTemplateRef<HTMLElement>('root');
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas');
 const fallback = useTemplateRef<HTMLElement>('fallback');
-const scene = shallowRef<BaroScene | null>(null);
-const failed = ref(false);
+
+const { scene, failed } = useScene(canvas, async (el, reducedMotion) => {
+    const { createBaroScene } = await import('./baro-scene');
+    return createBaroScene(el, {
+        reducedMotion,
+        onHold: () => { peeking.value = !peeking.value; },
+        onTouch: () => {
+            if (peeking.value) peeking.value = false;
+            else if (mood.value === 'dark' && chapter.value === 0) reaction.value = wakeReaction;
+        },
+    });
+});
 
 const mood = ref<Mood>('calm');
 const reaction = ref(moods[0].reaction);
@@ -41,11 +51,6 @@ watch([chapter, screenId, peeking, scene], () => {
 watch(partId, (p) => scene.value?.setPart(p));
 
 let scroller: HTMLElement | null = null;
-let visibility: IntersectionObserver | null = null;
-let inView = true;
-let gone = false;
-
-const run = () => scene.value?.setRunning(inView && !document.hidden);
 
 const onScroll = () => {
     if (!root.value || !scroller) return;
@@ -60,51 +65,27 @@ const onScroll = () => {
     scene.value?.setChapter(t);
 };
 
-onMounted(async () => {
+watch(scene, (s) => {
+    if (!s) return;
+    s.setMood(mood.value);
+    onScroll();
+    s.preloadScreens();
+});
+
+// No WebGL: show the same face, flat.
+watch(failed, async () => {
+    const { createFace } = await import('./baro-face');
+    if (!fallback.value) return;
+    const face = createFace();
+    fallback.value.append(face.canvas);
+    watch(mood, (m) => { face.setMood(m); face.draw(0, 0, 0, true); }, { immediate: true });
+}, { flush: 'post' });
+
+onMounted(() => {
     scroller = document.querySelector('#main-content');
     scroller?.addEventListener('scroll', onScroll, { passive: true });
-    document.addEventListener('visibilitychange', run);
-
-    try {
-        const { createBaroScene } = await import('./baro-scene');
-        if (gone || !canvas.value) return;
-        scene.value = createBaroScene(canvas.value, {
-            reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-            onHold: () => { peeking.value = !peeking.value; },
-            onTouch: () => {
-                if (peeking.value) peeking.value = false;
-                else if (mood.value === 'dark' && chapter.value === 0) reaction.value = wakeReaction;
-            },
-        });
-    } catch (error) {
-        console.warn('Baro 3D scene unavailable, showing the flat face.', error);
-        // No WebGL: show the same face, flat.
-        failed.value = true;
-        const { createFace } = await import('./baro-face');
-        if (gone || !fallback.value) return;
-        const face = createFace();
-        fallback.value.append(face.canvas);
-        const paint = () => { face.setMood(mood.value); face.draw(0, 0, 0, true); };
-        paint();
-        watch(mood, paint);
-        return;
-    }
-
-    scene.value.setMood(mood.value);
-    visibility = new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; run(); });
-    visibility.observe(canvas.value);
-    run();
-    onScroll();
-    scene.value.preloadScreens();
 });
-
-onBeforeUnmount(() => {
-    gone = true;
-    scroller?.removeEventListener('scroll', onScroll);
-    document.removeEventListener('visibilitychange', run);
-    visibility?.disconnect();
-    scene.value?.dispose();
-});
+onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
 </script>
 
 <template>

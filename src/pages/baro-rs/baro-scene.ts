@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { bakeStudio, createStage, smoothstep, type Softbox } from '@/lib/three-stage';
 import { createFace } from './baro-face';
 import { screens, type Mood, type PartId, type ScreenId } from './baro-content';
 
@@ -36,8 +36,6 @@ const LIGHT: Record<Mood, { key: string; keyPower: number; env: number }> = {
 
 const FOV = 26;
 const DISTANCE = 9;
-
-const smooth = (t: number) => t * t * (3 - 2 * t);
 
 // Rounded profile spun around the z axis.
 const lathe = (points: [number, number][], segments = 96) => {
@@ -85,20 +83,19 @@ const domeGeometry = (radius: number, height: number) => {
 
 export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
     const { reducedMotion } = options;
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    renderer.toneMapping = THREE.NeutralToneMapping;
-    renderer.shadowMap.enabled = true;
+    const view = createStage(canvas, { reducedMotion, fov: FOV, distance: DISTANCE, update });
+    const { renderer, scene, camera, invalidate } = view;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 40);
-    camera.position.z = DISTANCE;
-
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const room = new RoomEnvironment();
-    const environment = pmrem.fromScene(room, 0.04);
-    scene.environment = environment.texture;
-    room.dispose();
-    pmrem.dispose();
+    // A tall window on the left, a soft lamp overhead and a cool strip behind.
+    const bars: Softbox[] = [-1, 1].flatMap((x) => [-1, 1].map((y): Softbox => (
+        { at: [-7 + x * 1.15, 5 + y * 1.6, 8], size: [2.1, 3], color: '#fff6e6', power: 9 })));
+    scene.environment = bakeStudio(renderer, '#3c4447', [
+        ...bars,
+        { at: [2, 11, 1], size: [9, 5], color: '#fffaf2', power: 4.5 },
+        { at: [11, 1, -3], size: [2, 11], color: '#cfe2ff', power: 6 },
+        { at: [0, -10, 4], size: [14, 9], color: '#d9e2df', power: 0.9 },
+    ]);
 
     const key = new THREE.DirectionalLight('#fff4e2', 2.4);
     key.position.set(-3.5, 5, 5.5);
@@ -284,9 +281,6 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
     let chapter = 0;
     let shownScreen: ScreenId | 'face' = 'face';
     let part: PartId | null = null;
-    let running = false;
-    let raf = 0;
-    let last = 0;
     let clock = 0;
     let shakeAt = -10;
     let dragYaw = 0;
@@ -312,18 +306,16 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
     const poseAt = (t: number, out: Pose) => {
         const set = camera.aspect < 0.95 ? TALL : WIDE;
         const i = Math.min(set.length - 2, Math.max(0, Math.floor(t)));
-        const f = smooth(Math.min(1, Math.max(0, t - i)));
+        const f = smoothstep(t - i);
         for (const k of Object.keys(out) as (keyof Pose)[]) out[k] = set[i][k] + (set[i + 1][k] - set[i][k]) * f;
     };
 
-    const render = (dt: number) => {
-        const still = reducedMotion;
+    function update(dt: number, still: boolean) {
         clock += dt;
         const ease = (rate: number) => (still ? 1 : 1 - Math.exp(-rate * dt));
 
         poseAt(still ? Math.round(chapter) : chapter, pose);
-        const viewH = 2 * DISTANCE * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-        const viewW = viewH * camera.aspect;
+        const { w: viewW, h: viewH } = view.viewSize();
         // Narrow windows are limited by width, wide ones by height.
         const scale = Math.min(viewH * pose.size, viewW * (camera.aspect < 0.95 ? pose.size * 1.9 : pose.size * 0.62));
         const bob = still ? 0 : Math.sin(clock * 1.1) * 0.02;
@@ -375,21 +367,6 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
             face.draw(dt, lookX, lookY, still);
             faceTexture.needsUpdate = true;
         }
-        renderer.render(scene, camera);
-    };
-
-    const loop = (t: number) => {
-        raf = requestAnimationFrame(loop);
-        const dt = Math.min(0.05, (t - last) / 1000 || 0);
-        last = t;
-        render(dt);
-    };
-
-    // With reduced motion nothing loops: a frame is drawn only on a change.
-    let queued = 0;
-    function invalidate() {
-        if (!reducedMotion || queued) return;
-        queued = requestAnimationFrame(() => { queued = 0; render(0); });
     }
 
     // ── Pointer ─────────────────────────────────────────────────────────────
@@ -455,20 +432,6 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
     canvas.addEventListener('pointerup', onUp);
     canvas.addEventListener('pointercancel', onUp);
 
-    const resize = () => {
-        const w = canvas.clientWidth;
-        const h = canvas.clientHeight;
-        if (!w || !h) return;
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        renderer.setSize(w, h, false);
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        invalidate();
-    };
-    const observer = new ResizeObserver(resize);
-    observer.observe(canvas);
-    resize();
-
     return {
         setMood(next: Mood) { mood = next; face.setMood(next); invalidate(); },
         setChapter(t: number) { if (t !== chapter) { chapter = t; invalidate(); } },
@@ -480,32 +443,15 @@ export function createBaroScene(canvas: HTMLCanvasElement, options: Options) {
         },
         preloadScreens() { screens.forEach((s) => loadScreen(s.id)); },
         shake() { shakeAt = clock; face.shake(); invalidate(); },
-        setRunning(on: boolean) {
-            if (on === running) return;
-            running = on;
-            cancelAnimationFrame(raf);
-            if (on && !reducedMotion) { last = performance.now(); raf = requestAnimationFrame(loop); }
-            if (on) invalidate();
-        },
+        setRunning: view.setRunning,
         dispose() {
-            cancelAnimationFrame(raf);
-            cancelAnimationFrame(queued);
             clearTimeout(holdTimer);
-            observer.disconnect();
             window.removeEventListener('pointermove', onMove);
             document.documentElement.removeEventListener('pointerleave', onLeave);
             canvas.removeEventListener('pointerdown', onDown);
             canvas.removeEventListener('pointerup', onUp);
             canvas.removeEventListener('pointercancel', onUp);
-            scene.traverse((o) => {
-                if (!(o instanceof THREE.Mesh)) return;
-                o.geometry.dispose();
-                (o.material as THREE.Material).dispose();
-            });
-            [grainMap, faceTexture, poolTexture, ...textures.values()].forEach((t) => t.dispose());
-            environment.dispose();
-            key.dispose();
-            renderer.dispose();
+            view.dispose(faceTexture, ...textures.values());
         },
     };
 }
