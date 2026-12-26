@@ -12,10 +12,10 @@ useLenis();
 <template>
     <article>
         <DiscordMock :bot="chai" :servers="botServers" />
-        <BotNotes channel="how-it-works" title="Drawing two thousand items in one picture" :icon="icon">
-            <p>A real locker can hold two thousand items, and Discord has no good way to show that. So when you type /locker, Chai turns the whole thing into one picture.</p>
-            <p>The bot, which I wrote in Python, finds every item on your account. Then it hands the list to a second service I wrote in Rust, because loading and drawing that much art takes real work. That one picks a grid that fits Discord, loads the art on several threads and draws it all.</p>
-            <p>The picture comes back as a reply you can filter by rarity or page through up close, the same way you can up there. My demo uses made-up items, but the buttons match the real bot’s.</p>
+        <BotNotes channel="why-i-built-it" title="Chai is how I learned to code" :icon="icon">
+            <p>I started by poking at Epic Games’ APIs to see what I could find. Then I noticed that nobody had made the bot I wanted, so I made it. I had to learn to code to do it.</p>
+            <p>I’ve kept it going ever since. It’s been there from the beginning, and that’s why it means so much to me.</p>
+            <p>The locker is the biggest job it does. A real one can hold two thousand items, and Discord has no good way to show that, so Chai draws all of them into one picture. The bot is written in Python. The drawing got big enough that I wrote a second service for it in Rust, which picks a grid that fits Discord and loads the art on several threads.</p>
             <template #links><a href="https://github.com/users/trevorflahardy/projects/11" target="_blank" rel="noopener">See what I’m planning next</a></template>
         </BotNotes>
     </article>

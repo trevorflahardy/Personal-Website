@@ -148,7 +148,7 @@ export const chai: MockBot = {
     server: 'Chai’s Server',
     channel: 'bot-commands',
     topic: 'A mock-up. Nothing here reaches Discord or Fortnite.',
-    notes: 'How it works',
+    notes: 'Why I built it',
     channels: [
         { group: 'Information', items: [{ name: 'welcome' }, { name: 'announcements' }] },
         { group: 'Chai', items: [{ name: 'bot-commands' }, { name: 'item-shop' }, { name: 'locker-flex' }] },
