@@ -42,3 +42,4 @@ Keep this order. Each chapter should make sense because of the one before it.
 - Faces are real buttons placed over the canvas, so the page works with a keyboard and a screen reader. The names in the sentence are real selects.
 - Copy is plain, first person and sentence case. No plate numbers, Latin names or ornaments.
 - The scene loads with a dynamic import, pauses off screen and disposes on unmount. With reduced motion the tree appears fully grown and the thread fully drawn. Without WebGL, `FlatTree.vue` draws the same tree in SVG.
+- Trev built it because their family is so big they couldn't keep track of everyone, and wanted something to send to relatives. Don't say whether the family has used it.

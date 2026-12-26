@@ -97,7 +97,7 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
                 <div class="people" role="group" aria-label="People in the tree" :class="{ quiet: !asking }">
                     <button
                         v-for="p in people" :key="p.id" :ref="(el) => { if (el) tags.set(p.id, el as HTMLElement); }"
-                        type="button" :aria-label="p.name" :aria-pressed="asking && (from === p.id || to === p.id)" :class="{ path: asking && onPath.has(p.id) }" :disabled="!asking" @click="pick(p.id)"
+                        type="button" :aria-label="p.name" :aria-pressed="asking && (from === p.id || to === p.id)" :class="{ path: asking && onPath.has(p.id), fresh: chapter === 'invite' && latest?.adds.includes(p.id), partner: p.partnerOf, partnered: people.some((q) => q.partnerOf === p.id) }" :disabled="!asking" @click="pick(p.id)"
                     ><span>{{ p.name }}</span></button>
                 </div>
             </div>
@@ -143,8 +143,8 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
 
                 <section class="chapter past">
                     <div>
-                        <h2>And if someone gets it wrong, you go back</h2>
-                        <p>With this many hands, mistakes happen. Rootline logs every change, and the tree’s owner can restore an earlier version.</p>
+                        <h2>And when someone gets it wrong, you go back</h2>
+                        <p>You can still get your own side wrong. I would. Rootline logs every change, and the tree’s owner can restore an earlier version.</p>
                     </div>
                     <div class="time">
                         <label for="rootline-step">{{ history[step - 1].text }}</label>
@@ -156,10 +156,10 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
         </div>
 
         <section class="app">
-            <h2>The paper tree is mine. This is the real app.</h2>
+            <h2>I made the paper tree for this page. Here’s the app itself.</h2>
             <figure>
-                <img src="/rootline/tree-view.webp" width="1480" height="747" loading="lazy" alt="Rootline’s tree view in dark mode, with 15 people from a demo family joined by lines">
-                <figcaption>Each card is a person. The bar on the left keeps track of how much of the tree is filled in. This is the app’s demo family, and Maya’s family is one I made up too.</figcaption>
+                <img src="/rootline/tree-view.webp" width="1600" height="820" loading="lazy" alt="Rootline’s tree view in dark mode, with part of a demo family joined by lines">
+                <figcaption>A corner of the app’s demo tree. Each card is a person. I made this family up, and Maya’s too. Mine wouldn’t fit.</figcaption>
             </figure>
             <div class="text">
                 <div>
@@ -172,7 +172,7 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
                 </div>
                 <div>
                     <h3>How I built it</h3>
-                    <p>I built it in one week in March 2026, with Next.js, React and Supabase. Finding how two people are related was the fun part. <a href="https://github.com/trevorflahardy/Rootline" target="_blank" rel="noopener">The code is on GitHub.</a></p>
+                    <p>I built it in one week in March 2026, with Next.js, React and Supabase. Pick two people in the app and it traces the path between them, the same way you did here. <a href="https://github.com/trevorflahardy/Rootline" target="_blank" rel="noopener">The code is on GitHub.</a></p>
                 </div>
             </div>
         </section>
@@ -325,8 +325,10 @@ figcaption { margin-top: 0.9rem; font-size: 1.05rem; }
     .stage::after { inset: 56% 0 0; }
     .chapter > * { animation-timeline: view(block 52% 0px); }
     .people span { padding: 0 0.3rem; font-size: 0.72rem; top: calc(100% - 0.2rem); }
+    .people .fresh.partner span { margin-left: 0.6rem; }
+    .people .fresh.partnered span { margin-left: -0.6rem; }
     .people button::before { content: ""; position: absolute; inset: -0.35rem; border-radius: 50%; }
-    .people.quiet span, .people button:not(.path) span { display: none; }
+    .people.quiet button:not(.fresh) span, .people button:not(.path, .fresh) span { display: none; }
     h2 { font-size: 1.8rem; }
     .text { grid-template-columns: 1fr; }
 }

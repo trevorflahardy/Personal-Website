@@ -42,20 +42,19 @@ export const people: Person[] = [
 export const byId = new Map(people.map((p) => [p.id, p]));
 export const partnerOf = (id: string) => byId.get(id)!.partnerOf ?? people.find((p) => p.partnerOf === id)?.id;
 
-/** The order the tree was built in, for the history slider. */
+/** The same story as the page, change by change, for the history slider. */
 export const history: { text: string; adds: string[] }[] = [
-    { text: 'Ada and Walter start the tree', adds: ['ada', 'walter'] },
-    { text: 'Ruth, Edith and Frank are added', adds: ['ruth', 'edith', 'frank'] },
-    { text: 'Ruth marries Joseph', adds: ['joseph'] },
-    { text: 'Clara and Martin are added', adds: ['clara', 'martin'] },
-    { text: 'Frank marries Helen', adds: ['helen'] },
-    { text: 'Susan and George are added', adds: ['susan', 'george'] },
-    { text: 'Martin marries Rosa', adds: ['rosa'] },
-    { text: 'Nina and Leo are added', adds: ['nina', 'leo'] },
-    { text: 'Susan marries Peter', adds: ['peter'] },
-    { text: 'Iris, Theo and June are added', adds: ['iris', 'theo', 'june'] },
-    { text: 'Leo marries Priya', adds: ['priya'] },
-    { text: 'Maya and Sam are added', adds: ['maya', 'sam'] },
+    { text: 'Maya starts with Ada and Walter', adds: ['ada', 'walter'] },
+    { text: 'Maya adds Ruth and Joseph', adds: ['ruth', 'joseph'] },
+    { text: 'Maya adds Martin and Rosa', adds: ['martin', 'rosa'] },
+    { text: 'Maya adds her parents, Leo and Priya', adds: ['leo', 'priya'] },
+    { text: 'Maya adds herself and Sam', adds: ['maya', 'sam'] },
+    { text: 'Theo joins and adds Frank and Helen', adds: ['frank', 'helen'] },
+    { text: 'Theo adds his parents and his uncle George', adds: ['susan', 'peter', 'george'] },
+    { text: 'Theo adds himself and June', adds: ['theo', 'june'] },
+    { text: 'Clara joins and adds herself and Iris', adds: ['clara', 'iris'] },
+    { text: 'Nina joins and adds herself', adds: ['nina'] },
+    { text: 'Edith joins and adds herself', adds: ['edith'] },
 ];
 
 /** What Maya can fill in by herself. */
