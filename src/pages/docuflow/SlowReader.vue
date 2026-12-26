@@ -18,7 +18,7 @@ const chars = computed(() => [...line.value]);
 const playing = ref(false);
 const tape = useTemplateRef<HTMLElement>('tape');
 let timer = 0;
-let started = false;
+let watcher: IntersectionObserver | undefined;
 
 function tick() {
     window.clearTimeout(timer);
@@ -56,17 +56,21 @@ function move(e: PointerEvent) {
 }
 
 onMounted(() => {
-    if (started) return;
-    started = true;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
         now.value = 11;
         return;
     }
     now.value = 6;
-    playing.value = true;
-    timer = window.setTimeout(tick, 900);
+    // Start reading once somebody is there to watch.
+    watcher = new IntersectionObserver(([seen]) => {
+        if (!seen.isIntersecting) return;
+        watcher!.disconnect();
+        playing.value = true;
+        timer = window.setTimeout(tick, 900);
+    }, { threshold: 0.6 });
+    watcher.observe(tape.value!.parentElement!);
 });
-onBeforeUnmount(() => window.clearTimeout(timer));
+onBeforeUnmount(() => { window.clearTimeout(timer); watcher?.disconnect(); });
 </script>
 
 <template>
@@ -82,11 +86,11 @@ onBeforeUnmount(() => window.clearTimeout(timer));
 
         <div class="bench">
             <section>
-                <h2>What it knows so far</h2>
+                <h3>What it knows so far</h3>
                 <div class="boxes"><PieceView :pieces="step?.tree ?? []" mode="boxes" /></div>
             </section>
             <section>
-                <h2>What you’d see</h2>
+                <h3>What you’d see</h3>
                 <div class="result"><PieceView :pieces="step?.tree ?? []" mode="page" /></div>
             </section>
         </div>
@@ -124,7 +128,7 @@ onBeforeUnmount(() => window.clearTimeout(timer));
 .say { width: min(26rem, 100%); min-height: 5.6rem; margin: 0.9rem auto 0; color: var(--sun); font-size: clamp(1.3rem, 1.9vw, 1.75rem); font-weight: 500; line-height: 1.3; text-align: center; text-wrap: balance; }
 
 .bench { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem 4rem; margin-top: auto; }
-h2 { margin: 0 0 0.7rem; font-size: 1.05rem; font-weight: 500; }
+h3 { margin: 0 0 0.7rem; font-size: 1.05rem; font-weight: 500; }
 .boxes { display: flex; align-items: flex-start; min-height: 7.6rem; overflow-x: auto; scrollbar-width: none; }
 .result { min-height: 7.6rem; font-size: clamp(1.5rem, 2.3vw, 2.1rem); line-height: 1.25; overflow-wrap: anywhere; }
 .boxes :deep(.box) { flex: none; }

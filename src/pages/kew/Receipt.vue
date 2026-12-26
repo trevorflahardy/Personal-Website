@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Agent } from './order';
 
-defineProps<{ request: string; jobs: (Agent & { home: boolean })[] }>();
+defineProps<{ request: string; jobs: Agent[] }>();
 </script>
 
 <template>
@@ -12,23 +12,22 @@ defineProps<{ request: string; jobs: (Agent & { home: boolean })[] }>();
         <p class="request">“{{ request }}”</p>
         <hr />
         <ul>
-            <li v-for="job in jobs" :key="job.id"><span>1 {{ job.id }}</span><span>{{ job.home ? 'AT HOME' : 'API' }}</span><small>{{ job.does }}</small></li>
+            <li v-for="job in jobs" :key="job.id"><span>1 {{ job.id }}</span><span>AT HOME</span><small>{{ job.does }}</small></li>
             <li><span>1 Claude</span><span>API</span><small>{{ jobs.length ? 'plans it, checks the results' : 'does this one alone' }}</small></li>
         </ul>
         <hr />
-        <p class="total"><span>JOBS AT HOME</span><span>{{ jobs.filter((j) => j.home).length }}</span></p>
-        <p class="total"><span>JOBS BILLED</span><span>{{ jobs.filter((j) => !j.home).length + 1 }}</span></p>
+        <p class="total"><span>JOBS AT HOME</span><span>{{ jobs.length }}</span></p>
+        <p class="total"><span>JOBS BILLED</span><span>1</span></p>
         <div class="bars" aria-hidden="true" />
     </div>
 </template>
-
 <style scoped>
 .receipt {
     --ink: #2a2a2d;
     --tooth: 0.62em;
 
     width: 21.5em;
-    padding: 6em 1.8em 2.6em;
+    padding: 2.4em 1.8em 2.6em;
     background: linear-gradient(90deg, rgb(70 74 60 / 0.13), transparent 9% 88%, rgb(70 74 60 / 0.16)), linear-gradient(#f1f0ea, #fbfaf6 30%, #f8f7f2 88%, #e9e8e0);
     color: var(--ink);
     font: 1em/1.45 "Departure Mono", ui-monospace, monospace;

@@ -1,87 +1,130 @@
 <script setup lang="ts">
-import '@fontsource-variable/bricolage-grotesque';
-import '@fontsource-variable/instrument-sans';
+import '@fontsource/commit-mono';
+import '@fontsource/commit-mono/700.css';
 import '@fontsource/departure-mono';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { useLenis } from '@/composables/useLenis';
-import { examples, staff } from './order';
+import { examples, staff, type Agent, type Line } from './order';
 import Receipt from './Receipt.vue';
 
 useLenis();
 
-const request = ref(examples[0].text);
-const billed = ref<string[]>([]); // jobs the visitor sends to the API instead
-const jobs = computed(() => staff(request.value).map((agent) => ({ ...agent, home: !billed.value.includes(agent.id) })));
+interface Job { agent: Agent; script: Line[]; length: number; typed: number; pace: number }
+const AT_ONCE = 4; // Kew's default number of workers
 
-const toggle = (id: string) => { billed.value = billed.value.includes(id) ? billed.value.filter((x) => x !== id) : [...billed.value, id]; };
+const draft = ref('');
+const request = ref('');
+const answer = ref('');
+const crew = shallowRef<Agent[]>([]);
+const jobs = ref<Job[]>([]);
+let timer = 0;
 
-// A new receipt comes out once the order settles.
-const printed = ref({ id: 0, request: request.value, jobs: jobs.value });
-let wait = 0;
-watch([request, jobs], () => {
-    window.clearTimeout(wait);
-    wait = window.setTimeout(() => { printed.value = { id: printed.value.id + 1, request: request.value.trim() || 'Nothing yet', jobs: jobs.value }; }, 450);
+const finished = (job: Job) => job.typed >= job.length;
+const done = computed(() => jobs.value.filter(finished).length);
+// A waiting job takes over the pane of the first one that finishes.
+const panes = computed(() => {
+    const out = jobs.value.slice(0, AT_ONCE);
+    for (const next of jobs.value.slice(AT_ONCE)) {
+        const free = out.findIndex(finished);
+        if (free < 0) break;
+        out[free] = next;
+    }
+    return out;
 });
+const running = computed(() => panes.value.filter((job) => !finished(job)).length);
+const waiting = computed(() => jobs.value.length - done.value - running.value);
 
-const steps = [
-    ['list_dir', 'src/api'],
-    ['read_file', 'src/api/router.rs'],
-    ['grep', '"middleware" src/'],
-    ['read_file', 'src/api/client.rs'],
-    ['write_file', 'src/api/limit.rs'],
-    ['read_file', 'src/api/limit.rs'],
-    ['write_file', 'src/api/router.rs'],
-];
+/** What a pane has on screen so far. */
+function screen(job: Job): Line[] {
+    let left = Math.floor(job.typed);
+    const out: Line[] = [];
+    for (const [kind, text] of job.script) {
+        if (left <= 0) break;
+        out.push([kind, kind === 'tool' ? text : text.slice(0, left)]);
+        left -= text.length + 14;
+    }
+    return out;
+}
+
+function tick() {
+    for (const job of panes.value) if (!finished(job)) job.typed = Math.min(job.length, job.typed + job.pace);
+    if (done.value === jobs.value.length) window.clearInterval(timer);
+}
+function send(text: string) {
+    text = text.trim();
+    if (!text) return;
+    window.clearInterval(timer);
+    const example = examples.find((e) => e.text === text);
+    request.value = text;
+    draft.value = '';
+    crew.value = staff(text);
+    answer.value = example?.answer ?? 'Claude reads what they found and answers you.';
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    jobs.value = crew.value.map((agent, i) => {
+        const script = example?.scripts[agent.id] ?? agent.script;
+        const length = script.reduce((sum, [, line]) => sum + line.length + 14, 0);
+        return { agent, script, length, typed: still ? length : 0, pace: 1.05 + ((i * 7) % 5) * 0.16 };
+    });
+    if (!still) timer = window.setInterval(tick, 40);
+}
+onMounted(() => send(examples[0].text));
+onBeforeUnmount(() => window.clearInterval(timer));
+
+const plan = computed(() => {
+    const n = crew.value.length;
+    if (!n) return 'Nobody’s needed for that, so Claude does it alone. Try words like implement, debug, test or document.';
+    return n === 1 ? 'Claude hands it to one helper.' : `Claude splits it between ${['', '', 'two', 'three', 'four', 'five', 'six', 'seven'][n]} helpers.`;
+});
 </script>
 
 <template>
     <article class="kew">
-        <header class="counter">
-            <div class="words">
-                <h1>Kew</h1>
-                <p>I wanted to use Claude for more without paying for more. So Kew hands the heavy work to models on my own computer, and Claude only reads the results.</p>
+        <header class="session">
+            <div class="main">
+                <h1>kew</h1>
+                <p class="pitch">I wanted to use Claude for more without paying for more. So Kew hands the heavy work to models on my own computer, and Claude only reads the results.</p>
 
-                <form class="order" @submit.prevent>
-                    <label for="kew-request">What do you need done?</label>
-                    <textarea id="kew-request" v-model="request" rows="3" maxlength="90" spellcheck="false" />
-                    <div class="examples">
-                        <button v-for="e in examples" :key="e.label" type="button" @click="request = e.text">{{ e.label }}</button>
-                    </div>
-                    <fieldset v-if="jobs.length">
-                        <legend>Who works at home?</legend>
-                        <label v-for="job in jobs" :key="job.id"><input type="checkbox" role="switch" :checked="job.home" @change="toggle(job.id)" />{{ job.id }}</label>
-                    </fieldset>
-                    <p v-else class="alone">Nobody’s needed for that, so Claude does it alone. Try words like build, debug, test or document.</p>
+                <div class="talk" aria-live="polite">
+                    <p><b>&gt;</b> {{ request }}</p>
+                    <p class="dim">{{ plan }}</p>
+                    <p v-if="crew.length" class="answer" :class="{ ready: done === jobs.length }">{{ answer }}</p>
+                </div>
+                <form @submit.prevent="send(draft)">
+                    <label for="kew-ask"><b>&gt;</b><span class="sr-only">Ask for something</span></label>
+                    <input id="kew-ask" v-model="draft" placeholder="Type your own request" maxlength="90" autocomplete="off" spellcheck="false" enterkeyhint="send" />
+                    <button type="submit" :disabled="!draft.trim()">Send</button>
                 </form>
+                <div class="examples"><button v-for="e in examples" :key="e.label" type="button" :aria-pressed="e.text === request" @click="send(e.text)">{{ e.label }}</button></div>
             </div>
 
-            <div class="printer">
-                <Transition name="print">
-                    <div :key="printed.id" class="paper"><Receipt :request="printed.request" :jobs="printed.jobs" /></div>
-                </Transition>
+            <div class="panes" aria-hidden="true">
+                <section v-for="job in panes" :key="job.agent.id" :class="{ busy: !finished(job) }">
+                    <h2><span>{{ job.agent.id }}</span><span>{{ finished(job) ? 'done' : 'on your computer' }}</span></h2>
+                    <p v-for="([kind, text], i) in screen(job)" :key="i" :class="kind"><template v-if="kind === 'tool'"><span class="dim">{{ text.split(' ')[0] }}</span> {{ text.split(' ').slice(1).join(' ') }}</template><template v-else>{{ text }}</template><span v-if="!finished(job) && i === screen(job).length - 1" class="cursor" /></p>
+                </section>
+                <section v-if="!panes.length" class="empty"><p class="dim">No panes open.</p></section>
             </div>
+
+            <div class="status"><span>kew</span><span>{{ running }} running</span><span>{{ waiting }} waiting</span><span>{{ done }} done</span><span class="end">example session</span></div>
         </header>
 
-        <section class="tape">
-            <h2>Claude only pays for the last line</h2>
-            <div class="long">
-                <ol>
-                    <li v-for="([tool, path], i) in steps" :key="i"><span>{{ tool }}</span> {{ path }}</li>
-                    <li class="result">Rate limiting works. I added one file and changed one.</li>
-                </ol>
-                <p class="home">A helper reads files, searches, writes, and checks what it wrote. All of that stays on your computer.</p>
-                <p class="sent">This is what Claude gets.</p>
+        <section class="bill">
+            <div class="text">
+                <h2>You only pay for Claude’s part</h2>
+                <p>Reading files, searching and writing drafts is most of what an AI does on a project, and it’s what runs the bill up. With Kew, that part runs on your computer.</p>
+                <p>Claude plans the work, then checks what comes back. That’s one job on the bill. Here’s the receipt for the request above.</p>
             </div>
+            <div class="paper"><Receipt :request="request" :jobs="crew" /></div>
         </section>
 
         <section class="why">
             <h2>Can a small model do the job?</h2>
             <div>
                 <p>That’s the other reason I built it. A model small enough for my computer isn’t as smart as Claude. I wanted to find out how far it gets when something smarter plans the work and checks it.</p>
-                <p>So Claude stays in charge. It splits up what you asked for, up to four helpers work at the same time, and it looks over everything they bring back.</p>
+                <p>Up to four helpers work at the same time. There are eight kinds, and you can write your own.</p>
                 <p>I started it in April 2026. You need <a href="https://ollama.com" target="_blank" rel="noopener">Ollama</a> to run the models, then it’s one command in your project:</p>
-                <pre>kew init</pre>
-                <a class="code" href="https://github.com/trevorflahardy/kew" target="_blank" rel="noopener">Get Kew on GitHub</a>
+                <p class="command"><b>$</b> kew init</p>
+                <p><a href="https://github.com/trevorflahardy/kew" target="_blank" rel="noopener">Get Kew on GitHub</a></p>
             </div>
         </section>
     </article>
@@ -89,77 +132,73 @@ const steps = [
 
 <style scoped>
 .kew {
-    --ground: #c9cfc4;
-    --ink: #1b211a;
-    --soft: rgb(27 33 26 / 0.16);
-    --side: clamp(1.5rem, 5.8vw, 5.5rem);
+    --ground: #161711;
+    --line: #45473a;
+    --text: #e2e3d1;
+    --quiet: #9b9d8d;
+    --green: #a8c66c;
+    --amber: #e8b64c;
+    --rust: #ec9168;
 
     overflow-x: clip;
     background: var(--ground);
-    color: var(--ink);
-    font-family: "Instrument Sans Variable", system-ui, sans-serif;
-    font-size: 1.25rem;
-    line-height: 1.45;
+    color: var(--text);
+    font: 400 1.05rem/1.6 "Commit Mono", ui-monospace, monospace;
 }
-:global(.dark .kew) { --ground: #232a23; --ink: #e8ecdf; --soft: rgb(232 236 223 / 0.18); }
-.kew p { margin: 0; }
-h1, h2 { margin: 0; font-family: "Bricolage Grotesque Variable", sans-serif; }
-h1 { margin-left: -0.04em; font-size: clamp(6rem, 14.5vw, 13rem); font-weight: 800; letter-spacing: -0.06em; line-height: 0.78; }
-h2 { font-size: clamp(2.3rem, 4.4vw, 4.2rem); font-weight: 600; letter-spacing: -0.04em; line-height: 1; text-wrap: balance; }
+p, h1, h2 { margin: 0; }
+b { color: var(--amber); font-weight: 400; }
+a { color: var(--green); text-decoration: underline; text-underline-offset: 0.25em; }
+.dim { color: var(--quiet); }
+:is(a, button):focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
 
-.counter { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: clamp(2rem, 7vw, 7rem); min-height: 100vh; min-height: 100dvh; padding: 0 clamp(1.5rem, 11vw, 11rem) 0 var(--side); }
-.words { display: flex; flex-direction: column; justify-content: flex-end; max-width: 36rem; padding: 6rem 0 2.6rem; }
-.words > p { margin-top: clamp(1.4rem, 4vh, 2.4rem); font-size: 1.45rem; line-height: 1.4; }
+.session { display: grid; grid-template: minmax(0, 1fr) auto / 1.25fr 1fr; height: 100vh; height: 100dvh; min-height: 44rem; }
+.main { display: flex; flex-direction: column; padding: 5.2rem clamp(1.4rem, 4.4vw, 4rem) 1rem; }
+h1 { color: #f0f0de; font: 700 clamp(5.5rem, 9.5vw, 9rem) / 0.95 "Commit Mono", monospace; letter-spacing: -0.07em; }
+.pitch { max-width: 27em; margin-top: 1.6rem; font-size: 1.4rem; line-height: 1.5; }
+.talk { min-height: 9.8rem; margin-top: auto; padding-top: 1.5rem; }
+.answer { visibility: hidden; max-width: 34em; }
+.answer.ready { visibility: visible; }
+form { display: flex; align-items: center; gap: 0.7rem; margin-top: 0.8rem; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+form:focus-within { border-color: var(--amber); }
+input { flex: 1; min-width: 0; height: 3.2rem; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; caret-color: var(--amber); }
+input::placeholder { color: var(--quiet); opacity: 1; }
+button { min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--green); font: inherit; cursor: pointer; }
+button:disabled { visibility: hidden; }
+.examples { display: flex; flex-wrap: wrap; gap: 0 1.8rem; padding-top: 0.4rem; }
+.examples button { color: var(--text); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 0.35em; }
+.examples button[aria-pressed="true"] { text-decoration-color: var(--green); text-decoration-thickness: 2px; }
 
-.order { margin-top: clamp(1.6rem, 5vh, 3.2rem); font-size: 1.05rem; }
-.order > label, legend { display: block; padding: 0; font-weight: 500; }
-textarea { display: block; width: 100%; margin-top: 0.5rem; padding: 0.7rem 0.9rem; border: 2px solid var(--ink); border-radius: 0.3rem; background: transparent; color: inherit; font: 1.05rem/1.45 "Departure Mono", ui-monospace, monospace; resize: none; }
-.examples { display: flex; flex-wrap: wrap; gap: 0 1.4rem; }
-.examples button { min-height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 0.25em; cursor: pointer; }
-fieldset, .alone { min-height: 4.6rem; margin: 0.9rem 0 0; padding: 0; border: 0; }
-fieldset label { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; margin-right: 1.5rem; cursor: pointer; }
-input { position: relative; flex: none; width: 2.7rem; height: 1.55rem; margin: 0; border: 2px solid var(--ink); border-radius: 1rem; appearance: none; background: transparent; cursor: pointer; }
-input::after { content: ""; position: absolute; top: 0.19rem; left: 0.22rem; width: 0.92rem; height: 0.92rem; border-radius: 50%; background: var(--ink); transition: transform 160ms ease; }
-input:checked { background: var(--ink); }
-input:checked::after { background: var(--ground); transform: translateX(1.1rem); }
-:is(a, button, input, textarea):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.panes { display: flex; flex-direction: column; min-width: 0; border-left: 1px solid var(--line); }
+.panes section { flex: 1 1 0; min-height: 0; padding: 1rem 1.6rem; overflow: hidden; border: 1px solid transparent; border-bottom-color: var(--line); }
+.panes section.busy { border-color: var(--green); }
+.panes h2 { display: flex; justify-content: space-between; margin-bottom: 0.4rem; color: var(--green); font: inherit; }
+.panes p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.code { color: var(--green); }
+.find { color: var(--rust); }
+.cursor { display: inline-block; width: 0.6em; height: 1.2em; margin-left: 0.1em; background: var(--text); vertical-align: -0.22em; }
+.status { grid-column: 1 / -1; display: flex; gap: 2rem; padding: 0.3rem clamp(1.4rem, 4.4vw, 4rem); background: var(--green); color: var(--ground); }
+.end { margin-left: auto; }
 
-/* The paper feeds in from the top of the screen, a line at a time. */
-.printer { position: relative; width: 21.5em; font-size: clamp(0.85rem, min(1.45vw, 2.3vh), 1.35rem); }
-.paper { position: absolute; top: -1.4em; right: 0; transform: rotate(1.6deg); transform-origin: 50% 0; filter: drop-shadow(0 0.15em 0.12em rgb(20 26 18 / 0.25)) drop-shadow(-1.3em 1.9em 1.6em rgb(20 26 18 / 0.3)); }
-.print-enter-active { transition: transform 1.5s steps(24, end); }
-.print-enter-from { transform: translateY(-100%); }
-.print-leave-active { transition: transform 620ms cubic-bezier(0.5, 0, 0.9, 0.5), opacity 200ms 420ms; }
-.print-leave-to { opacity: 0; transform: translate(-3em, 70vh) rotate(-9deg); }
-
-.tape { display: grid; grid-template-columns: 1fr 1.35fr; gap: 3rem 5rem; padding: clamp(5rem, 14vh, 9rem) var(--side); border-top: 2px solid var(--soft); }
-.long { display: grid; grid-template-columns: minmax(0, 25rem) 1fr; gap: 0 2rem; }
-ol { grid-row: 1 / 3; margin: 0; padding: 0; list-style: none; background: #f8f7f2; color: #2a2a2d; font: 1.02rem/1.5 "Departure Mono", ui-monospace, monospace; box-shadow: -1.2rem 1.8rem 2.6rem rgb(20 26 18 / 0.2); }
-li { padding: 0.62rem 1.3rem; }
-li span { display: inline-block; width: 7.2rem; color: #5b5b5e; }
-.result { padding-block: 1.3rem; border-top: 0.15rem dashed rgb(42 42 45 / 0.5); background: #ffd98a; }
-.home { align-self: center; max-width: 17rem; }
-.sent { align-self: end; padding-bottom: 1.8rem; }
-
-.why { display: grid; grid-template-columns: 1fr 1.35fr; gap: 2rem 5rem; padding: clamp(5rem, 14vh, 9rem) var(--side); border-top: 2px solid var(--soft); }
-.why div { max-width: 36rem; }
-.why p + p { margin-top: 1.2rem; }
-.why a { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
-pre { margin: 1.1rem 0 1.6rem; font: 2rem/1.2 "Departure Mono", ui-monospace, monospace; }
-.why .code { font-weight: 600; }
+.bill, .why { padding: clamp(5rem, 14vh, 9rem) clamp(1.4rem, 4.4vw, 4rem); }
+.bill { display: grid; grid-template-columns: 1.25fr 1fr; align-items: center; gap: 3rem; }
+.bill h2, .why h2 { max-width: 13em; color: #f0f0de; font: 400 clamp(2rem, 3.7vw, 3.5rem) / 1.12 "Commit Mono", monospace; letter-spacing: -0.06em; text-wrap: balance; }
+.text p, .why p { max-width: 36em; font-size: 1.15rem; }
+.text p { margin-top: 1.4rem; }
+.paper { justify-self: center; font-size: clamp(0.85rem, 1.25vw, 1.15rem); transform: rotate(1.6deg); filter: drop-shadow(0 1.4rem 2rem rgb(0 0 0 / 0.5)); }
+.why { display: grid; grid-template-columns: 1fr 1.25fr; gap: 2rem 4rem; border-top: 1px solid var(--line); }
+.why p + p { margin-top: 1.3rem; }
+.why .command { font-size: 2rem; }
 
 @media (max-width: 900px) {
-    .counter { grid-template-columns: 1fr; gap: 2.5rem; padding: 0 var(--side) 5rem; }
-    .words { padding: 5.5rem 0 0; }
-    .words > p { font-size: 1.25rem; }
-    .printer { justify-self: center; width: 21.5em; min-height: 47em; overflow: clip; overflow-clip-margin: 3rem; font-size: min(4.05vw, 1.2rem); }
-    .paper { top: 0; }
-    .tape, .why { grid-template-columns: 1fr; gap: 2rem; }
-    .long { grid-template-columns: 1fr; gap: 1.4rem; }
-    ol { grid-row: auto; font-size: min(3.6vw, 1rem); }
-    li { padding-inline: 1rem; }
-    .home { max-width: none; order: -1; }
-    .sent { padding: 0; }
+    .session { grid-template: auto auto auto / 1fr; height: auto; }
+    .main { padding-bottom: 2rem; }
+    .pitch { font-size: 1.15rem; }
+    .talk { margin-top: 1.5rem; min-height: 13rem; }
+    .panes { border-left: 0; border-top: 1px solid var(--line); }
+    .panes section { flex: none; min-height: 13.5rem; padding: 1rem 1.4rem; }
+    .status { gap: 1rem; font-size: 0.9rem; }
+    .end { display: none; }
+    .bill, .why { grid-template-columns: 1fr; }
+    .paper { font-size: min(3.9vw, 1.1rem); }
 }
-@media (prefers-reduced-motion: reduce) { .print-enter-active, .print-leave-active, input::after { transition: none; } }
 </style>

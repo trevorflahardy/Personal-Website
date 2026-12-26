@@ -1,18 +1,23 @@
 ---
 name: page-docuflow
-description: Design thesis and rules for the Docuflow page, Trev's own Markdown parser reading one line in slow motion. Use when editing src/pages/docuflow.
+description: Design thesis and rules for the Docuflow page, MDX source and the finished page on either side of a line you pull, then Trev's parser in slow motion. Use when editing src/pages/docuflow.
 ---
 
 # Docuflow
 
 ## Thesis
 
-Trev wrote a Markdown parser to see how one works, and for fun. The page lets you watch it think: one huge line of text, one character under the reading head, and what the parser decides about it in Trev's words.
+Docuflow turns MDX (Markdown with React components in it) into docs. The first screen is a real MDX document: what was typed on the left of the line, what you read on the right, in the same place. You can edit it, and the code in it runs. Trev: "Its markdown with jsx that's why it's special".
+
+## Structure
+
+- `PullLine.vue` has one row per block, so both sides line up. `run-mdx.ts` compiles and runs each block with MDX and React, the same pieces Docuflow uses, and is only loaded here.
+- `SlowReader.vue` and `read-line.ts` show the parser Trev wrote (the `custom-md-parser` branch), one character at a time. It does headings, paragraphs, bold and italic only. The working site uses the MDX parser, and the page says so.
 
 ## Rules
 
-- `read-line.ts` follows the parser on the `custom-md-parser` branch of `trevorflahardy/docuflow`: one token per character, `#` starts a heading anywhere, `**` is bold and a single `_` is italic if they are closed on the same line. If the parser learns something new, change it here too.
-- It reads headings, paragraphs, bold and italic. Lists, code blocks, links and images are not done. The working site runs on MDX, and the page says so.
-- Three blocks of flat color: blue, yellow, then a pale one. No glass, gradients, 3D or fake editor windows.
-- Yellow means "now": the character being read, the one it looks ahead to, and anything still open.
-- Martian Mono for typed characters, Bricolage Grotesque for headings, Instrument Sans for the rest.
+- Never fill the editor from the URL or anywhere but the visitor's keyboard: it runs code.
+- Broken code leaves the last good version up, with a message.
+- Orange means code or the thing being read now. Night for typed, paper for read.
+- Martian Mono for typed text, Newsreader for the finished page, Instrument Sans for the rest.
+- `body`, `page` and `title` are class names in `src/index.css` that recolor text. Don't use them.

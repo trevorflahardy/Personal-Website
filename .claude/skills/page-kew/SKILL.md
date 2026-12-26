@@ -1,19 +1,18 @@
 ---
 name: page-kew
-description: Design thesis and rules for the Kew page, an order at a counter whose receipt shows which jobs ran at home and which were billed. Use when editing src/pages/kew.
+description: Design thesis and rules for the Kew page, a working terminal session where helpers run in panes, then a receipt for the work. Use when editing src/pages/kew.
 ---
 
 # Kew
 
 ## Thesis
 
-Kew exists to save money, so the page is a till receipt. You write what you need done, Kew's real trigger words decide which helpers it takes, and the receipt says who worked at home and who got billed.
+Kew lives in a terminal, so the page is one. Ask for something and watch it get split between helpers in panes, with Claude reading only what comes back. Trev picked this over a page built around a receipt, so the receipt is the second beat, not the first.
 
 ## Rules
 
-- `order.ts` holds the built-in agents and trigger words from Kew's README. Keep them in step.
+- `order.ts` holds the built-in agents and trigger words from Kew's README, and the example transcripts. A request picks agents by those words. At most four panes run at once, which is Kew's default; the rest wait.
+- It's a pretend session and says "example session". The tools are Kew's real ones: `read_file`, `list_dir`, `grep`, `write_file`.
 - Count jobs, never dollars or percentages: nobody has measured the savings.
-- The receipt always says "example order".
-- One flat ground (sage by day, dark green by night), ink and white paper. The only accent is the yellow last line of the long tape, the part Claude pays for.
-- Departure Mono is for anything printed or typed, Bricolage Grotesque for headings, Instrument Sans for text.
-- No robots, terminals, glows or feature cards.
+- Commit Mono for everything. Departure Mono only on the receipt. Near-black olive, one green, amber prompts, rust for something found.
+- No window chrome, glow, scanlines or feature cards.
