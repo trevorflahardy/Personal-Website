@@ -12,15 +12,13 @@ When a page SFC under `src/pages/` grows past ~300 lines, it stops reading like 
 The root component becomes a thin orchestrator.  Subsections live in sibling files under the same page directory.  Two canonical examples:
 
 ```
-src/pages/profile/
-  Profile.vue          # thin: renders <Intro/>, <WorkExperience/>, <Extras/>
-  Intro.vue
-  WorkExperience.vue
-  extras/
-    Extras.vue
-    Waka.vue
-    Discord.vue
-    DiscordActivity.vue
+src/pages/home/
+  Home.vue             # thin: lays out the window and picks a panel per stop
+  HelloPanel.vue
+  WorldPanel.vue
+  ProjectsPanel.vue
+  WorkPanel.vue
+  work-data.ts         # content, kept out of the components
   info.ts              # router name, metadata
 
 src/pages/baro-rs/
@@ -56,7 +54,6 @@ Switch to **`defineAsyncComponent` + `<Suspense>`** when:
 
 - The section is below-the-fold and heavy (pulls GSAP, marked, or a large data file).
 - The section makes a network call (Discord, Waka, GitHub) — wrap in `<Suspense>` so the fallback is visible before data arrives.
-- Example: `src/pages/profile/Profile.vue` uses `<Suspense>` around `<Extras>` because Extras fetches Discord + Waka.
 
 Never async-import above-the-fold hero content — the user paid a network cost to see it first.
 

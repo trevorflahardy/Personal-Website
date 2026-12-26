@@ -19,14 +19,23 @@ const SOURCES: Record<Theme, string> = {
     night: "/AptNight.png",
 };
 
+/** Where the whole picture falls on the screen, in CSS pixels. */
+export interface RoomView {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+}
+
 /** Overscan, so the parallax drift never uncovers an edge. */
 const OVERSCAN = 1.06;
 
 const vertexShader = /* glsl */ `
     varying vec2 vUv;
+    varying vec4 vClip;
     void main() {
         vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vClip = gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
     }
 `;
 
@@ -35,11 +44,42 @@ const fragmentShader = /* glsl */ `
     uniform sampler2D night;
     uniform float mixNight;
     uniform vec2 cover;
+    uniform sampler2D town;
+    uniform float townMix;
+    uniform float townSoft;
     varying vec2 vUv;
+    varying vec4 vClip;
+
+    // The same curve as three.js's NeutralToneMapping, for the town only.
+    vec3 neutral(vec3 color) {
+        float x = min(color.r, min(color.g, color.b));
+        color -= x < 0.08 ? x - 6.25 * x * x : 0.04;
+        float peak = max(color.r, max(color.g, color.b));
+        if (peak < 0.76) return color;
+        float next = 1.0 - 0.0576 / (peak - 0.52);
+        color *= next / peak;
+        return mix(vec3(next), color, 1.0 / (0.15 * (peak - next) + 1.0));
+    }
+
+    // The scene on the coffee table. Its near and far edges fall out of focus,
+    // which is what makes a photo of a town look like a model.
+    vec3 table(vec2 uv) {
+        float soft = townSoft * (smoothstep(0.1, 0.55, uv.y - 0.42) + smoothstep(0.12, 0.5, 0.42 - uv.y));
+        vec3 sum = texture2D(town, uv).rgb;
+        if (soft < 0.01) return neutral(sum);
+        sum = texture2D(town, uv, soft * 2.2).rgb;
+        for (int i = 0; i < 12; i++) {
+            float a = float(i) * 2.399963;
+            vec2 at = vec2(cos(a), sin(a)) * sqrt(float(i) + 1.0) * 0.0019 * soft;
+            sum += texture2D(town, uv + at * vec2(1.0, 1.6), soft * 2.0).rgb;
+        }
+        return neutral(sum / 13.0);
+    }
 
     void main() {
         vec2 uv = (vUv - 0.5) * cover + 0.5;
         vec3 color = mix(texture2D(day, uv).rgb, texture2D(night, uv).rgb, mixNight);
+        if (townMix > 0.0) color = mix(color, table(vClip.xy / vClip.w * 0.5 + 0.5), townMix);
 
         // Vignette: settles the eye on the panes.
         float r = length((vUv - vec2(0.5, 0.6)) / vec2(1.2, 0.9));
@@ -72,6 +112,9 @@ export class Room {
                     night: { value: blank },
                     mixNight: { value: 0 },
                     cover: { value: new Vector2(1, 1) },
+                    town: { value: blank },
+                    townMix: { value: 0 },
+                    townSoft: { value: 0 },
                 },
             }),
         );
@@ -94,6 +137,22 @@ export class Room {
 
     set mixNight(value: number) {
         this.mesh.material.uniforms.mixNight.value = value;
+    }
+
+    /** Fades from the picture to the scene on the coffee table. */
+    show(town: { texture: Texture; mix: number; soft: number } | null) {
+        const { uniforms } = this.mesh.material;
+        if (town) uniforms.town.value = town.texture;
+        uniforms.townMix.value = town?.mix ?? 0;
+        uniforms.townSoft.value = town?.soft ?? 0;
+    }
+
+    /** Where the picture sits. `x` and `y` are its drift on screen, in pixels. */
+    view(width: number, height: number, x: number, y: number): RoomView {
+        const cover = this.mesh.material.uniforms.cover.value;
+        const w = (width * OVERSCAN) / cover.x;
+        const h = (height * OVERSCAN) / cover.y;
+        return { left: (width - w) / 2 + x, top: (height - h) / 2 + y, width: w, height: h };
     }
 
     /** Sizes the backdrop to fill a view of this width and height. */

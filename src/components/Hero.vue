@@ -5,6 +5,7 @@ import Sidebar from "./sidebar/Sidebar.vue";
 import { useSidebar } from "@/composables/useSidebar";
 import { useScrollProgress } from "@/composables/useScrollProgress";
 import { glassMode } from "@/glass/registry";
+import { atTable } from "@/worlds/state";
 
 interface VanillaTiltElement extends HTMLElement {
 	vanillaTilt?: { destroy(): void };
@@ -21,6 +22,11 @@ const route = useRoute();
 const router = useRouter();
 
 const isFullBleed = computed(() => Boolean(route.meta?.fullBleed));
+// Open pages keep the room, sidebar and footer but bring their own panels.
+const isOpen = computed(() => Boolean(route.meta?.open));
+const isBare = computed(() => isFullBleed.value || isOpen.value);
+// The sidebar also steps out of the way while a world is on the table.
+const hidesSidebar = computed(() => isCollapsed.value || isFullBleed.value || atTable.value);
 
 // Hairline read-progress indicator across the top of the glass shell.
 const { progress, recompute } = useScrollProgress();
@@ -33,7 +39,7 @@ const mainContent = useTemplateRef<VanillaTiltElement>('mainContent');
 
 // Disable the VanillaTilt card-mouse effect on full-bleed pages — those pages
 // paint their own worlds and the perspective distortion fights their layout.
-watch(isFullBleed, async (bleed) => {
+watch(isBare, async (bleed) => {
 	await nextTick();
 	const el = mainContent.value;
 	if (!el) return;
@@ -47,7 +53,7 @@ watch(isFullBleed, async (bleed) => {
 });
 
 onMounted(() => {
-	if (isFullBleed.value) {
+	if (isBare.value) {
 		mainContent.value?.vanillaTilt?.destroy();
 		if (mainContent.value) mainContent.value.style.transform = "";
 	} else if (mainContent.value) {
@@ -71,12 +77,12 @@ const exitFullBleed = () => {
 	<div
 		class="flex items-center justify-center rounded-3xl h-full w-full no-scrollbar transition-all duration-500 ease-in-out"
 		:class="[
-			(isCollapsed || isFullBleed) ? 'gap-0' : 'gap-4 lg:gap-5',
+			hidesSidebar ? 'gap-0' : 'gap-4 lg:gap-5',
 		]">
 
 		<!-- Desktop sidebar — hidden entirely in full-bleed mode. -->
 		<div class="hidden xl:flex h-full shrink-0 transition-all duration-500 ease-in-out overflow-hidden"
-			:class="(isCollapsed || isFullBleed) ? 'w-0 opacity-0' : 'w-[300px] 2xl:w-[340px] opacity-100'">
+			:class="hidesSidebar ? 'w-0 opacity-0' : 'w-[300px] 2xl:w-[340px] opacity-100'">
 			<Sidebar />
 		</div>
 
@@ -87,12 +93,13 @@ const exitFullBleed = () => {
 			ref="mainContent"
 			v-glass-pane="{ radius: 24 }"
 			class="page-shell w-full h-full relative overflow-y-scroll no-scrollbar transform-gpu"
-			:class="isFullBleed ? 'page-shell--bleed' : ''"
+			:class="isBare ? 'page-shell--bleed' : ''"
+			:data-glass-off="isOpen ? '' : undefined"
 			data-tilt data-tilt-max="0.5" style="transform-style: preserve-3d; transform: perspective(1000px)">
 
 			<!-- Read-progress hairline — sticks to the top edge of the scroll
 			     container and fills left-to-right as the page is read. -->
-			<div v-if="!isFullBleed" class="sticky top-0 z-40 h-0 pointer-events-none" aria-hidden="true">
+			<div v-if="!isBare" class="sticky top-0 z-40 h-0 pointer-events-none" aria-hidden="true">
 				<div class="scroll-progress h-[2px] origin-left rounded-r-full transition-opacity duration-300"
 					:style="{ transform: `scaleX(${progress})`, opacity: progress > 0.02 ? 1 : 0 }" />
 			</div>
@@ -100,7 +107,7 @@ const exitFullBleed = () => {
 			<!-- Sidebar collapse toggle — pinned top-right so it never collides
 			     with page-level headers that start at top-left. -->
 			<button type="button" @click="toggle()"
-				v-show="!isFullBleed"
+				v-show="!isFullBleed && !atTable"
 				class="hidden xl:flex absolute z-30 top-4 right-4 h-8 w-8 items-center justify-center rounded-xl
 				       glass-thin bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20
 				       transition-all duration-300 ease-in-out cursor-pointer group"
@@ -131,7 +138,7 @@ const exitFullBleed = () => {
 			     The `page-swap` transition zooms the new page out of the old frame. -->
 			<router-view v-slot="{ Component, route: viewRoute }">
 				<div class="page-swap__content page-swap__content--anim"
-					:class="isFullBleed ? 'page-swap__content--bleed' : 'glass-thick'"
+					:class="isFullBleed ? 'page-swap__content--bleed' : isOpen ? 'page-swap__content--open' : 'glass-thick'"
 					:key="viewRoute.fullPath">
 					<component :is="Component" />
 				</div>
@@ -214,6 +221,11 @@ html:not(.dark) .return-pill {
 .page-swap__content {
 	min-height: 100%;
 	will-change: transform, opacity;
+}
+/* Open pages use sticky panels, and a transform here would break them. */
+.page-swap__content--open {
+	height: 100%;
+	will-change: auto;
 }
 /* A lasting filter or opacity layer here would redraw the whole page, 3D scene
    included, through an extra full-size surface on every frame. */

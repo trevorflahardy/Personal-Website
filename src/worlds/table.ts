@@ -1,0 +1,361 @@
+import {
+    Color,
+    DirectionalLight,
+    Group,
+    HalfFloatType,
+    HemisphereLight,
+    LinearFilter,
+    LinearMipmapLinearFilter,
+    MathUtils,
+    MeshStandardMaterial,
+    PCFShadowMap,
+    PerspectiveCamera,
+    PointLight,
+    Raycaster,
+    Scene,
+    Texture,
+    Vector2,
+    Vector3,
+    WebGLRenderTarget,
+    type WebGLRenderer,
+} from "three";
+import { FontLoader, type Font, type FontData } from "three/addons/loaders/FontLoader.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import type { RoomView } from "@/glass/room";
+import { Court } from "./court";
+import { approach, clamp01, lerp, ramp } from "./ease";
+import { Garage } from "./garage";
+import { Gym } from "./gym";
+import { PHOTO, RoomModel, TABLE } from "./room";
+import { table, WORLD_KEYS, type WorldKey } from "./state";
+import { Town } from "./town";
+import { Weather } from "./weather";
+import type { World } from "./world";
+
+// The coffee table and the town on it. The visitor starts in their chair, seeing
+// the room exactly as pictured, then stands up and looks down over the table.
+// All of it is drawn to a texture that the glass stage uses as its backdrop, so
+// the glass bends the town like anything else behind it.
+
+/** Room metres to one metre in town. */
+const SCALE = 0.0176;
+/** Middle of each stop's plot, in town. The plots are 9.2 by 4.7. */
+const PLOTS: Record<WorldKey, Vector3> = {
+    garage: new Vector3(-19, 0.2, 2.4),
+    gym: new Vector3(0, 0.2, 2.4),
+    court: new Vector3(19, 0.2, 2.4),
+};
+const MAKERS = { garage: Garage, gym: Gym, court: Court };
+const LAST = WORLD_KEYS.length;
+/** Focal length over screen height, for a 34 degree view from above. */
+const LENS = 0.5 / Math.tan((17 * Math.PI) / 180);
+
+interface Shot {
+    /** What it looks at, in town metres. */
+    x: number;
+    y: number;
+    z: number;
+    /** Town metres across the screen at that point. */
+    across: number;
+    /** How far down it looks, in radians. */
+    pitch: number;
+}
+
+export class Table {
+    private readonly scene = new Scene();
+    private readonly camera = new PerspectiveCamera();
+    private readonly board = new Group();
+    private readonly room: RoomModel;
+    private readonly weather = new Weather();
+    private town: Town | null = null;
+    private readonly worlds: Partial<Record<WorldKey, World>> = {};
+    private readonly loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    private readonly sky = new HemisphereLight(0xffffff, 0xa89a80, 1);
+    private readonly key = new DirectionalLight(0xffffff, 1);
+    private readonly lamps = [new PointLight(0xffd9a0, 0, 0.16, 1.6), new PointLight(0xffd9a0, 0, 0.16, 1.6)];
+    private readonly text = new MeshStandardMaterial({ color: 0xfff1d8, emissive: 0xffe9c4, roughness: 0.42 });
+    private readonly edge = new MeshStandardMaterial({ color: 0x3a2417, roughness: 0.6 });
+    private readonly accent = new MeshStandardMaterial({ color: 0xf0a02c, emissive: 0xf0a02c, emissiveIntensity: 0.5, roughness: 0.4 });
+    private readonly target = new WebGLRenderTarget(1, 1, {
+        type: HalfFloatType,
+        samples: 4,
+        generateMipmaps: true,
+        minFilter: LinearMipmapLinearFilter,
+        magFilter: LinearFilter,
+    });
+    private readonly raycaster = new Raycaster();
+    private readonly cursor = new Vector2();
+    private cursorMoved = false;
+    private started = false;
+    private yaw = 0;
+    private progress = 0;
+    private growth = 0;
+    private disposed = false;
+    private readonly size = new Vector2();
+
+    constructor(
+        private readonly renderer: WebGLRenderer,
+        private readonly still: boolean,
+        private readonly wake: () => void,
+    ) {
+        this.camera.matrixAutoUpdate = false;
+        this.room = new RoomModel(wake);
+        this.board.position.copy(TABLE).y += 1.7 * SCALE;
+        this.board.scale.setScalar(SCALE);
+        this.board.add(this.weather.group, ...this.lamps);
+
+        const { key } = this;
+        key.castShadow = true;
+        key.shadow.mapSize.set(2048, 2048);
+        key.shadow.radius = 3;
+        key.shadow.bias = -0.0006;
+        key.shadow.normalBias = 0.0012;
+        this.scene.add(this.room.group, this.board, this.sky, key, key.target);
+    }
+
+    /** Everything on the table, in one go: the town needs all of it. */
+    private async load() {
+        const model = (name: string) => this.loader.loadAsync(`/worlds/${name}.glb`);
+        try {
+            const [town, traffic, people, shells, font, ...worlds] = await Promise.all([
+                model("town"),
+                model("traffic"),
+                model("people"),
+                model("shells"),
+                fetch("/worlds/gabarito.json")
+                    .then((response) => response.json() as Promise<FontData>)
+                    .then((data): Font => new FontLoader().parse(data)),
+                ...WORLD_KEYS.map(model),
+            ]);
+            if (this.disposed) return;
+            const place = new Town(town, traffic, people);
+            this.board.add(place.group);
+            place.light(shells.scene);
+            const made = WORLD_KEYS.map((key, i) => {
+                const world = new MAKERS[key](worlds[i].scene);
+                world.addWords(font, { text: [this.text, this.edge], accent: this.accent });
+                const shell = shells.scene.getObjectByName(`${key}_shell`);
+                if (shell) world.cover(shell);
+                world.root.position.copy(PLOTS[key]);
+                this.board.add(world.root);
+                return [key, world] as const;
+            });
+            // Compile everything now, so the first look does not stall.
+            await this.renderer.compileAsync(this.scene, this.camera);
+            if (this.disposed) return;
+            this.town = place;
+            made.forEach(([key, world]) => (this.worlds[key] = world));
+            this.wake();
+        } catch (error) {
+            console.warn("The town could not load.", error);
+        }
+    }
+
+    /** How much of the backdrop is this scene, not the picture of the room. */
+    get mix() {
+        const p = this.progress;
+        return ramp(p, 0.01, 0.1) * (1 - ramp(p, LAST + 0.88, LAST + 0.98));
+    }
+
+    get texture() {
+        return this.target.texture;
+    }
+
+    /** How strongly the edges fall out of focus, as they do with small things. */
+    get soft() {
+        return ramp(this.progress, 0.2, 0.7) * (1 - ramp(this.progress, LAST + 0.3, LAST + 0.8));
+    }
+
+    /** Moves everything on by one frame. Returns true while it needs more. */
+    update(now: number, dt: number, night: number, environment: Texture | null): boolean {
+        const time = this.still ? 20 : now / 1000;
+        const step = this.still ? 0 : dt;
+        const target = this.still ? Math.round(table.progress) : table.progress;
+        this.progress = this.still ? target : approach(this.progress, target, 9, dt);
+        const p = this.progress;
+        if (!this.started) {
+            this.started = true;
+            this.load();
+        }
+        // The town follows the hand, so the camera swings the other way.
+        this.yaw = this.still ? -table.yaw : approach(this.yaw, -table.yaw, 8, dt);
+
+        const settling = Math.abs(target - p) > 0.0004 || Math.abs(table.yaw + this.yaw) > 0.001;
+        if (this.mix <= 0) return settling;
+
+        // The town waits until it has loaded, then grows as the visitor stands.
+        const wanted = this.town ? ramp(p, 0.16, 0.74) * (1 - ramp(p, LAST + 0.36, LAST + 0.84)) : 0;
+        this.growth = this.still ? wanted : approach(this.growth, wanted, 14, dt);
+        this.town?.update(time, step, this.growth, night);
+        this.weather.update(time, p, ramp(this.growth, 0.75, 1), night);
+        this.room.night = night;
+        this.light(night, environment);
+        this.pick();
+
+        const pitch = this.shot(1).pitch;
+        WORLD_KEYS.forEach((key, i) => {
+            const world = this.worlds[key];
+            if (!world) return;
+            const w = this.still ? p - (i + 1) : MathUtils.clamp(p - (i + 1), -1, 1);
+            const size = ramp(this.growth, 0.55, 0.9);
+            world.root.visible = size > 0.01;
+            world.root.scale.setScalar(Math.max(size, 0.001));
+            if (!world.root.visible) return;
+            world.update(
+                { w, time, dt: step, night, hold: table.hold, presses: table.presses, pointer: table.pointer },
+                this.yaw,
+                pitch,
+            );
+            const near = ramp(Math.abs(w), 0.4, 0.15);
+            if (near <= 0) return;
+            world.lamps.forEach((at, n) => {
+                this.lamps[n].position.copy(at).add(PLOTS[key]);
+                this.lamps[n].intensity = world.lampPower * night * near * 0.012;
+            });
+        });
+        // Someone is always walking or driving, so the town keeps drawing.
+        return settling || !this.still;
+    }
+
+    private light(night: number, environment: Texture | null) {
+        const { sky, key } = this;
+        const gloom = this.weather.gloom;
+        this.scene.environment = environment;
+        this.scene.environmentIntensity = lerp(0.42, 0.22, night);
+        sky.intensity = lerp(lerp(1.45, 1.3, gloom), 0.95, night);
+        sky.color.set(0xffffff).lerp(OVERCAST, gloom).lerp(NIGHT_SKY, night);
+        // By day light falls from the window on the right. At night it is the moon.
+        key.color.set(0xfff0d8).lerp(OVERCAST, gloom * 0.7).lerp(MOON, night);
+        key.intensity = lerp(lerp(2.9, 1.5, gloom), 1.35, night);
+        this.text.emissiveIntensity = lerp(0.4, 0.6, night);
+    }
+
+    /** Where the camera is along its flight, for this scroll position. */
+    private shot(aspect: number): Shot {
+        const p = this.progress;
+        const tall = clamp01((1.15 - aspect) / 0.5);
+        const whole: Shot = { x: 0, y: 0, z: 0.5, across: lerp(104, 64, tall), pitch: 0.74 };
+        const from = Math.min(LAST, Math.max(1, Math.floor(p)));
+        const to = Math.min(LAST, from + 1);
+        const t = clamp01(p - from);
+        const glide = ramp(t, 0.12, 0.88);
+        const rise = Math.sin(Math.PI * glide) ** 2;
+        const a = PLOTS[WORLD_KEYS[from - 1]];
+        const b = PLOTS[WORLD_KEYS[to - 1]];
+        const near: Shot = {
+            x: lerp(a.x, b.x, glide),
+            y: 1.2,
+            z: a.z - 0.4,
+            across: lerp(23, 11.5, tall) + rise * lerp(20, 12, tall),
+            pitch: 0.53 + rise * 0.16,
+        };
+        const away = (1 - ramp(p, 0.42, 0.98)) + ramp(p, LAST + 0.02, LAST + 0.5);
+        const mix = (from: number, to: number) => lerp(from, to, away);
+        return {
+            x: mix(near.x, whole.x),
+            y: mix(near.y, whole.y),
+            z: mix(near.z, whole.z),
+            // Zooming feels even when it multiplies.
+            across: Math.exp(mix(Math.log(near.across), Math.log(whole.across))),
+            pitch: mix(near.pitch, whole.pitch),
+        };
+    }
+
+    /** Draws the town for the backdrop, starting from the picture's own view. */
+    render(view: RoomView, width: number, height: number) {
+        const { camera, renderer, target } = this;
+        const p = this.progress;
+        const seated = 1 - ramp(p, 0.02, 0.56) * (1 - ramp(p, LAST + 0.42, LAST + 0.96));
+        const shot = this.shot(width / height);
+        const narrow = width / height < 0.8;
+
+        // Standing: orbit the point of interest.
+        const focal = LENS * height;
+        const distance = (shot.across * SCALE * focal) / width;
+        eye.set(0, Math.sin(shot.pitch), Math.cos(shot.pitch)).multiplyScalar(distance);
+        eye.applyAxisAngle(UP, this.yaw);
+        look.set(shot.x, shot.y, shot.z).multiplyScalar(SCALE).add(this.board.position);
+        eye.add(look);
+
+        // Seated: exactly where the picture was taken, looking level.
+        eye.lerp(SEAT, seated);
+        camera.position.copy(eye);
+        camera.rotation.set(-shot.pitch * (1 - seated), this.yaw * (1 - seated), 0, "YXZ");
+        camera.updateMatrix();
+        camera.updateMatrixWorld();
+
+        const near = 0.03;
+        const f = lerp(focal, PHOTO.focal * view.width, seated);
+        const x = lerp(width * (narrow ? 0.5 : 0.53), view.left + view.width * 0.5, seated);
+        const y = lerp(height * (narrow ? 0.66 : 0.6), view.top + view.height * PHOTO.horizon, seated);
+        camera.projectionMatrix.makePerspective(
+            (-x / f) * near,
+            ((width - x) / f) * near,
+            (y / f) * near,
+            (-(height - y) / f) * near,
+            near,
+            14,
+        );
+        camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+
+        // Shadows are sharpest on what is in view.
+        const { key } = this;
+        const reach = Math.min(0.95, Math.max(0.24, shot.across * SCALE * 0.75));
+        key.target.position.copy(look);
+        key.position.copy(look).add(SUN);
+        const box = key.shadow.camera;
+        box.left = box.bottom = -reach;
+        box.right = box.top = reach;
+        box.near = 0.2;
+        box.far = 3;
+        box.updateProjectionMatrix();
+
+        renderer.getDrawingBufferSize(this.size);
+        if (target.width !== this.size.x || target.height !== this.size.y) target.setSize(this.size.x, this.size.y);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = PCFShadowMap;
+        renderer.setRenderTarget(target);
+        renderer.render(this.scene, camera);
+        renderer.setRenderTarget(null);
+        renderer.shadowMap.enabled = false;
+    }
+
+    /** Lights up what the cursor is on. `x` and `y` run from -1 to 1. */
+    point(x: number, y: number) {
+        this.cursor.set(x, -y);
+        this.cursorMoved = true;
+    }
+
+    private pick() {
+        if (!this.cursorMoved) return;
+        this.cursorMoved = false;
+        const world = this.worlds[WORLD_KEYS[Math.round(this.progress) - 1]];
+        if (!world?.root.visible) return;
+        this.raycaster.setFromCamera(this.cursor, this.camera);
+        const hit = this.raycaster.intersectObject(world.root, true)[0];
+        world.hovered = hit ? world.calloutFor(hit.object) : null;
+    }
+
+    dispose() {
+        this.disposed = true;
+        Object.values(this.worlds).forEach((world) => world.dispose());
+        this.town?.dispose();
+        this.weather.dispose();
+        this.room.dispose();
+        this.target.dispose();
+        this.text.dispose();
+        this.edge.dispose();
+        this.accent.dispose();
+        this.key.shadow.map?.dispose();
+    }
+}
+
+const UP = new Vector3(0, 1, 0);
+const SEAT = new Vector3(0, PHOTO.eye, 0);
+const SUN = new Vector3(0.75, 1.25, 0.6);
+const NIGHT_SKY = new Color(0x6f86cf);
+const MOON = new Color(0xa9bcff);
+const OVERCAST = new Color(0xc3cdd9);
+const eye = new Vector3();
+const look = new Vector3();

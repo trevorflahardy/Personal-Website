@@ -61,6 +61,6 @@ The repo has Playwright visual-regression tests (`tests/visual/pages.spec.ts`). 
 
 ## Follow existing patterns
 
-- `src/pages/profile/` and `src/pages/baro-rs/` show the decomposition shape.
+- `src/pages/home/` and `src/pages/baro-rs/` show the decomposition shape.
 - `src/pages/baro-rs/act-data.ts`, `slice-guard/bed-fleet.ts` show the data-colocation pattern.
 - Don't touch `src/components/` (shared layer) in a page-level migration.

@@ -15,5 +15,7 @@ export function firstScreenImages(route: RouteLocationNormalizedLoaded): string[
 declare module 'vue-router' {
 	interface RouteMeta {
 		bootImages?: string[];
+		/** The page paints its own panels straight into the room. */
+		open?: boolean;
 	}
 }
