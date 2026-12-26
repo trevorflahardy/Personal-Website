@@ -1,283 +1,205 @@
 <script setup lang="ts">
-import Button from "@/components/Button.vue";
+import '@fontsource/commit-mono';
+import '@fontsource/commit-mono/700.css';
+import '@fontsource/departure-mono';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { useLenis } from '@/composables/useLenis';
+import { examples, staff, type Agent, type Line } from './order';
+import Receipt from './Receipt.vue';
 
-const agents = [
-    { name: 'developer', role: 'Production code writer', keywords: 'implement, build this, write code, add feature' },
-    { name: 'debugger', role: 'Systematic root-cause analysis', keywords: 'debug, broken, not working, crash' },
-    { name: 'tester', role: 'Test suite writer', keywords: 'write test, add test, unit test, test coverage' },
-    { name: 'security', role: 'Vulnerability auditor', keywords: 'security, vulnerability, exploit, injection' },
-    { name: 'docs-writer', role: 'Documentation generator', keywords: 'document, write docs, explain this, write readme' },
-    { name: 'doc-audit', role: 'Documentation gap finder', keywords: 'doc audit, documentation gap, missing docs' },
-    { name: 'error-finder', role: 'Adversarial bug detector', keywords: 'find error, potential bug, what could go wrong' },
-    { name: 'watcher', role: 'Progress tracker', keywords: 'watch, track progress, status report' },
-];
+useLenis();
 
-const features = [
-    { title: 'Actually autonomous', body: 'kew init writes the MCP config, injects a CLAUDE.md, sets up a live status line, and wires the SQLite database. Claude Code discovers kew\'s tools automatically.' },
-    { title: 'Saves tokens at scale', body: 'Every task kew handles locally is work Claude doesn\'t burn API tokens on. Code generation, test writing, security reviews — all run through Ollama on your hardware.' },
-    { title: 'Real agents, not wrappers', body: 'kew agents run an agentic tool loop — they can read files, search codebases, list directories, and write files mid-generation. They explore and produce grounded results.' },
-    { title: 'Zero infrastructure', body: 'Single Rust binary. SQLite database. No daemon, no Docker, no cloud subscription, no IPC. Tasks are rows. Context is rows. Embeddings are rows.' },
-];
+interface Job { agent: Agent; script: Line[]; length: number; typed: number; pace: number }
+const AT_ONCE = 4; // Kew's default number of workers
+
+const draft = ref('');
+const request = ref('');
+const answer = ref('');
+const crew = shallowRef<Agent[]>([]);
+const jobs = ref<Job[]>([]);
+let timer = 0;
+
+const finished = (job: Job) => job.typed >= job.length;
+const done = computed(() => jobs.value.filter(finished).length);
+// A waiting job takes over the pane of the first one that finishes.
+const panes = computed(() => {
+    const out = jobs.value.slice(0, AT_ONCE);
+    for (const next of jobs.value.slice(AT_ONCE)) {
+        const free = out.findIndex(finished);
+        if (free < 0) break;
+        out[free] = next;
+    }
+    return out;
+});
+const running = computed(() => panes.value.filter((job) => !finished(job)).length);
+const waiting = computed(() => jobs.value.length - done.value - running.value);
+
+/** What a pane has on screen so far. */
+function screen(job: Job): Line[] {
+    let left = Math.floor(job.typed);
+    const out: Line[] = [];
+    for (const [kind, text] of job.script) {
+        if (left <= 0) break;
+        out.push([kind, kind === 'tool' ? text : text.slice(0, left)]);
+        left -= text.length + 14;
+    }
+    return out;
+}
+
+function tick() {
+    for (const job of panes.value) if (!finished(job)) job.typed = Math.min(job.length, job.typed + job.pace);
+    if (done.value === jobs.value.length) window.clearInterval(timer);
+}
+function send(text: string) {
+    text = text.trim();
+    if (!text) return;
+    window.clearInterval(timer);
+    const example = examples.find((e) => e.text === text);
+    request.value = text;
+    draft.value = '';
+    crew.value = staff(text);
+    answer.value = example?.answer ?? 'Claude reads what they found and answers you.';
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Helpers finish in order, so nobody checks code before it's written.
+    jobs.value = crew.value.map((agent, i) => {
+        const script = example?.scripts[agent.id] ?? agent.script;
+        const length = script.reduce((sum, [, line]) => sum + line.length + 14, 0);
+        return { agent, script, length, typed: still ? length : 0, pace: length / (130 + (i % AT_ONCE) * 38) };
+    });
+    if (!still) timer = window.setInterval(tick, 40);
+}
+onMounted(() => send(examples[0].text));
+onBeforeUnmount(() => window.clearInterval(timer));
+
+const plan = computed(() => {
+    const n = crew.value.length;
+    if (!n) return 'Nobody’s needed for that, so Claude does it alone. Try words like implement, debug, test or document.';
+    return n === 1 ? 'Claude hands it to one helper.' : `Claude splits it between ${['', '', 'two', 'three', 'four', 'five', 'six', 'seven'][n]} helpers.`;
+});
 </script>
 
 <template>
-    <div class="kew-world font-mono">
-        <!-- Animated swirl background layer -->
-        <div class="kew-bg" aria-hidden="true">
-            <div class="kew-bg__base" />
-            <div class="kew-bg__orb kew-bg__orb--a" />
-            <div class="kew-bg__orb kew-bg__orb--b" />
-            <div class="kew-bg__orb kew-bg__orb--c" />
-            <div class="kew-bg__grid" />
-            <div class="kew-bg__scanlines" />
-            <div class="kew-bg__vignette" />
-        </div>
+    <article class="kew">
+        <header class="session">
+            <div class="main">
+                <h1>kew</h1>
+                <p class="pitch">I wanted to use Claude for more without paying for more. So Kew hands the heavy work to models on my own computer, and Claude only plans it and checks the results.</p>
 
-        <!-- Content column -->
-        <div class="relative z-[1] mx-auto w-full max-w-6xl px-6 sm:px-10 lg:px-14 py-12 lg:py-16 space-y-12">
-
-            <!-- HERO TERMINAL -->
-            <section class="rounded-lg border border-kew-edge-strong bg-[rgba(10,8,6,0.72)] overflow-hidden shadow-2xl">
-                <div class="flex items-center gap-2 px-4 py-2 border-b border-kew-edge bg-[rgba(249,115,22,0.06)]">
-                    <span class="w-2.5 h-2.5 rounded-full bg-red-500/70" />
-                    <span class="w-2.5 h-2.5 rounded-full bg-yellow-500/70" />
-                    <span class="w-2.5 h-2.5 rounded-full bg-green-500/70" />
-                    <span class="ml-4 text-xs text-kew-dim-terminal">~/.kew — zsh — 120×36</span>
+                <div class="talk" aria-live="polite">
+                    <p><b>&gt;</b> {{ request }}</p>
+                    <p class="dim">{{ plan }}</p>
+                    <p v-if="crew.length" class="answer" :class="{ ready: done === jobs.length }">{{ answer }}</p>
                 </div>
-                <div class="px-6 sm:px-10 lg:px-14 py-10 sm:py-14">
-                    <p class="text-sm text-kew-mute mb-1">
-                        <span class="text-kew-faint">$</span> cargo install kew &amp;&amp; kew init
-                    </p>
-                    <p class="text-xs text-kew-faint mb-8">→ configured · ready.</p>
+                <form @submit.prevent="send(draft)">
+                    <label for="kew-ask"><b>&gt;</b><span class="sr-only">Ask for something</span></label>
+                    <input id="kew-ask" v-model="draft" placeholder="Type your own request" maxlength="90" autocomplete="off" spellcheck="false" enterkeyhint="send" />
+                    <button type="submit" :disabled="!draft.trim()">Send</button>
+                </form>
+                <div class="examples"><button v-for="e in examples" :key="e.label" type="button" :aria-pressed="e.text === request" @click="send(e.text)">{{ e.label }}</button></div>
+            </div>
 
-                    <h1 class="text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight mb-2 text-kew-fg kew-glow">
-                        kew<span class="kew-cursor">_</span>
-                    </h1>
-                    <p class="text-sm text-kew-mute uppercase tracking-[0.3em] mb-8">local llm agent orchestration</p>
+            <div class="panes" aria-hidden="true">
+                <section v-for="job in panes" :key="job.agent.id" :class="{ busy: !finished(job) }">
+                    <h2><span>{{ job.agent.id }}</span><span>{{ finished(job) ? 'done' : 'on your computer' }}</span></h2>
+                    <p v-for="([kind, text], i) in screen(job)" :key="i" :class="kind"><template v-if="kind === 'tool'"><span class="dim">{{ text.split(' ')[0] }}</span> {{ text.split(' ').slice(1).join(' ') }}</template><template v-else>{{ text }}</template><span v-if="!finished(job) && i === screen(job).length - 1" class="cursor" /></p>
+                </section>
+                <section v-if="!panes.length" class="empty"><p class="dim">No panes open.</p></section>
+            </div>
 
-                    <p class="text-base sm:text-lg text-kew-prose max-w-2xl leading-relaxed mb-10">
-                        Offloads code generation, debugging, testing, security audits, and docs from Claude Code to local Ollama models. Install it. Forget about it. Save tokens.
-                    </p>
+            <div class="status"><span>kew</span><span>{{ running }} running</span><span>{{ waiting }} waiting</span><span>{{ done }} done</span><span class="end">example session</span></div>
+        </header>
 
-                    <div class="rounded border border-kew-edge bg-black/55 text-kew-prose-soft p-4 text-xs leading-relaxed mb-10 overflow-x-auto">
-                        <div class="text-kew-faint mb-2">// architecture</div>
-<pre class="text-kew-mute">Claude Code ──MCP──▶ kew_run / kew_context_* ──▶ Worker Pool (tokio)
-                         │
-              ┌──────────┼──────────┐
-              ▼          ▼          ▼
-           Ollama   Claude API   (more)
-              │
-         Agentic Tool Loop
-         ┌─ read_file ─┐
-    ─────┤ list_dir    ├──▶ filesystem
-         ├─ grep       │
-         └─ write_file ┘
-              │
-         SQLite (.kew/kew.db)
-         tasks · context · embeddings</pre>
-                    </div>
+        <section class="bill">
+            <div class="text">
+                <h2>You only pay for Claude’s part</h2>
+                <p>Reading files, searching and writing drafts is most of what an AI does on a project, and it’s what runs the bill up. With Kew, that part runs on your computer.</p>
+                <p>Claude plans the work, then checks what comes back. That’s one job on the bill. Here’s the receipt for the request above.</p>
+            </div>
+            <div class="paper"><Receipt :request="request" :jobs="crew" /></div>
+        </section>
 
-                    <div class="flex flex-wrap gap-3">
-                        <Button link="https://github.com/trevorflahardy/kew" content="Source Code" icon="pi-github"
-                            background="bg-[rgba(249,115,22,0.2)] hover:bg-[rgba(249,115,22,0.3)] border border-[rgba(249,115,22,0.5)] !text-[#f59e0b]" />
-                        <Button link="https://github.com/trevorflahardy/kew" content="brew install kew" icon="pi-download"
-                            background="bg-black/40 hover:bg-black/60 border border-[rgba(249,115,22,0.25)] !text-[rgba(245,158,11,0.85)]" />
-                    </div>
-                </div>
-            </section>
-
-            <!-- FEATURES -->
-            <section>
-                <p class="text-xs text-kew-mute mb-3">
-                    <span class="text-kew-faint">$</span> kew --describe
-                </p>
-                <div class="rounded-lg border border-kew-edge bg-kew-panel">
-                    <div v-for="(f, i) in features" :key="f.title"
-                        class="px-5 sm:px-6 py-5 grid grid-cols-[auto_1fr] gap-4"
-                        :class="i < features.length - 1 ? 'border-b border-[rgba(249,115,22,0.1)]' : ''">
-                        <span class="text-kew-mute text-sm select-none pt-0.5">[{{ String(i + 1).padStart(2, '0') }}]</span>
-                        <div>
-                            <p class="text-base font-bold text-kew-fg mb-1">&gt; {{ f.title }}</p>
-                            <p class="text-sm text-kew-prose-soft leading-relaxed font-sans">{{ f.body }}</p>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- AGENTS -->
-            <section>
-                <p class="text-xs text-kew-mute mb-3">
-                    <span class="text-kew-faint">$</span> kew agents --list
-                </p>
-                <div class="rounded-lg border border-kew-edge bg-kew-panel overflow-hidden">
-                    <div class="grid grid-cols-[auto_1fr_1.5fr] text-xs text-kew-faint uppercase tracking-widest px-5 py-3 border-b border-[rgba(249,115,22,0.1)] bg-[rgba(249,115,22,0.05)]">
-                        <span class="w-32">NAME</span>
-                        <span>ROLE</span>
-                        <span class="hidden sm:block">TRIGGERS</span>
-                    </div>
-                    <div v-for="(agent, i) in agents" :key="agent.name"
-                        class="grid grid-cols-[auto_1fr_1.5fr] items-center px-5 py-3 text-sm"
-                        :class="i < agents.length - 1 ? 'border-b border-[rgba(249,115,22,0.1)]' : ''">
-                        <span class="w-32 font-bold text-kew-fg">{{ agent.name }}</span>
-                        <span class="text-kew-prose-soft font-sans">{{ agent.role }}</span>
-                        <span class="hidden sm:block text-xs text-kew-mute truncate">{{ agent.keywords }}</span>
-                    </div>
-                </div>
-            </section>
-
-            <!-- INSTALL -->
-            <section>
-                <p class="text-xs text-kew-mute mb-3">
-                    <span class="text-kew-faint">$</span> kew install --help
-                </p>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <div v-for="opt in [
-                        { label: 'macOS / Linux', cmd: 'brew tap trevorflahardy/kew\nbrew install kew\nkew init' },
-                        { label: 'Shell script', cmd: 'curl -fsSL install.sh | sh\nkew init' },
-                        { label: 'From source', cmd: 'cargo install --path .\nkew init' },
-                    ]" :key="opt.label"
-                        class="rounded-lg border border-kew-edge bg-kew-panel p-4">
-                        <p class="text-xs text-kew-faint uppercase tracking-widest mb-3">// {{ opt.label }}</p>
-                        <pre class="text-sm text-kew-fg-soft whitespace-pre">{{ opt.cmd }}</pre>
-                    </div>
-                </div>
-            </section>
-
-            <!-- EXAMPLE -->
-            <section>
-                <p class="text-xs text-kew-mute mb-3">
-                    <span class="text-kew-faint">$</span> # example session
-                </p>
-                <div class="rounded-lg border border-kew-edge bg-kew-panel p-6 text-sm">
-                    <p class="text-kew-prose mb-4">
-                        <span class="text-kew-mute">you:</span> "Add rate limiting to the API and make sure it's secure"
-                    </p>
-                    <div class="pl-4 border-l-2 border-[rgba(249,115,22,0.3)] space-y-1.5 mb-4">
-                        <p class="text-kew-faint text-xs">// Claude orchestrates 3 parallel kew calls</p>
-                        <p class="text-kew-fg">├─ kew_run { agent: "developer", ... }  ─┐</p>
-                        <p class="text-kew-fg">├─ kew_run { agent: "security",  ... }  ─┤ parallel</p>
-                        <p class="text-kew-fg">└─ kew_run { agent: "tester",    ... }  ─┘</p>
-                    </div>
-                    <p class="text-xs text-kew-faint">→ 3× Ollama (local, free) · Claude reviews · Claude commits.</p>
-                </div>
-            </section>
-
-        </div>
-    </div>
+        <section class="why">
+            <h2>I also wanted to see how far a small model gets</h2>
+            <div>
+                <p>A model small enough for my computer isn’t as smart as Claude. So I tried it with something smarter planning the work and checking it.</p>
+                <p>Up to four helpers work at the same time. There are eight kinds, and you can write your own.</p>
+                <p>I started it in April 2026. You need Kew and <a href="https://ollama.com" target="_blank" rel="noopener">Ollama</a>, which runs the models. Then it’s one command in your project:</p>
+                <p class="command"><b>$</b> kew init</p>
+                <p><a href="https://github.com/trevorflahardy/kew" target="_blank" rel="noopener">Get Kew on GitHub</a></p>
+            </div>
+        </section>
+    </article>
 </template>
 
 <style scoped>
-.kew-world {
-    position: relative;
-    min-height: 100%;
-    width: 100%;
-    color-scheme: dark;
-    font-family: "SF Mono", "JetBrains Mono", Consolas, Monaco, monospace;
-    isolation: isolate;
-}
+.kew {
+    --ground: #161711;
+    --line: #45473a;
+    --text: #e2e3d1;
+    --quiet: #9b9d8d;
+    --green: #a8c66c;
+    --amber: #e8b64c;
+    --rust: #ec9168;
 
-.kew-glow {
-    text-shadow: 0 0 18px rgba(249, 115, 22, 0.55), 0 0 2px rgba(249, 115, 22, 0.9);
+    overflow-x: clip;
+    background: var(--ground);
+    color: var(--text);
+    font: 400 1.05rem/1.6 "Commit Mono", ui-monospace, monospace;
 }
+p, h1, h2 { margin: 0; }
+b { color: var(--amber); font-weight: 400; }
+a { color: var(--green); text-decoration: underline; text-underline-offset: 0.25em; }
+.dim { color: var(--quiet); }
+:is(a, button):focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
 
-.kew-cursor {
-    display: inline-block;
-    animation: kew-blink 1.1s steps(1) infinite;
-    color: var(--color-kew-fg);
-}
+.session { display: grid; grid-template: minmax(0, 1fr) auto / 1.25fr 1fr; height: 100vh; height: 100dvh; min-height: 44rem; }
+.main { display: flex; flex-direction: column; padding: 5.2rem clamp(1.4rem, 4.4vw, 4rem) 1rem; }
+h1 { color: #f0f0de; font: 700 clamp(5.5rem, 9.5vw, 9rem) / 0.95 "Commit Mono", monospace; letter-spacing: -0.07em; }
+.pitch { max-width: 27em; margin-top: 1.6rem; font-size: 1.4rem; line-height: 1.5; }
+.talk { min-height: 9.8rem; margin-top: auto; padding-top: 1.5rem; }
+.answer { visibility: hidden; max-width: 34em; }
+.answer.ready { visibility: visible; }
+form { display: flex; align-items: center; gap: 0.7rem; margin-top: 0.8rem; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+form:focus-within { border-color: var(--amber); }
+input { flex: 1; min-width: 0; height: 3.2rem; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; caret-color: var(--amber); }
+input::placeholder { color: var(--quiet); opacity: 1; }
+button { min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--green); font: inherit; cursor: pointer; }
+button:disabled { visibility: hidden; }
+.examples { display: flex; flex-wrap: wrap; gap: 0 1.8rem; padding-top: 0.4rem; }
+.examples button { color: var(--text); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 0.35em; }
+.examples button[aria-pressed="true"] { text-decoration-color: var(--green); text-decoration-thickness: 2px; }
 
-@keyframes kew-blink {
-    0%, 49% { opacity: 1; }
-    50%, 100% { opacity: 0; }
-}
+.panes { display: flex; flex-direction: column; min-width: 0; border-left: 1px solid var(--line); }
+.panes section { flex: 1 1 0; min-height: 0; padding: 1rem 1.6rem; overflow: hidden; border: 1px solid transparent; border-bottom-color: var(--line); }
+.panes section.busy { border-color: var(--green); }
+.panes h2 { display: flex; justify-content: space-between; margin-bottom: 0.4rem; color: var(--green); font: inherit; }
+.panes p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.code { color: var(--green); }
+.find { color: var(--rust); }
+.cursor { display: inline-block; width: 0.6em; height: 1.2em; margin-left: 0.1em; background: var(--text); vertical-align: -0.22em; }
+.status { grid-column: 1 / -1; display: flex; gap: 2rem; padding: 0.3rem clamp(1.4rem, 4.4vw, 4rem); background: var(--green); color: var(--ground); }
+.end { margin-left: auto; }
 
-/* ─── Full-bleed animated CRT background ─────────────────────────────── */
-.kew-bg {
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    overflow: hidden;
-    pointer-events: none;
-}
-.kew-bg__base {
-    position: absolute; inset: 0;
-    background:
-        radial-gradient(ellipse 120% 80% at 50% 0%, #1a0f05 0%, #0a0806 55%, #050402 100%);
-}
-.kew-bg__orb {
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(80px);
-    opacity: 0.55;
-    mix-blend-mode: screen;
-}
-.kew-bg__orb--a {
-    width: 55vmax; height: 55vmax;
-    left: -15vmax; top: -10vmax;
-    background: radial-gradient(circle, rgba(249,115,22,0.55), rgba(249,115,22,0) 65%);
-    animation: kew-drift-a 32s ease-in-out infinite alternate;
-}
-.kew-bg__orb--b {
-    width: 48vmax; height: 48vmax;
-    right: -12vmax; top: 20vmax;
-    background: radial-gradient(circle, rgba(234,88,12,0.4), rgba(234,88,12,0) 65%);
-    animation: kew-drift-b 41s ease-in-out infinite alternate;
-}
-.kew-bg__orb--c {
-    width: 60vmax; height: 60vmax;
-    left: 20vmax; bottom: -20vmax;
-    background: radial-gradient(circle, rgba(180, 60, 10, 0.35), rgba(180,60,10,0) 65%);
-    animation: kew-drift-c 55s ease-in-out infinite alternate;
-}
-.kew-bg__grid {
-    position: absolute; inset: 0;
-    background-image:
-        linear-gradient(rgba(249,115,22,0.06) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(249,115,22,0.06) 1px, transparent 1px);
-    background-size: 48px 48px;
-    mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, black 40%, transparent 100%);
-    opacity: 0.55;
-}
-.kew-bg__scanlines {
-    position: absolute; inset: 0;
-    background: repeating-linear-gradient(
-        to bottom,
-        transparent 0,
-        transparent 2px,
-        rgba(249,115,22,0.05) 3px,
-        transparent 4px);
-    opacity: 0.6;
-    animation: kew-flicker 7s steps(30) infinite;
-}
-.kew-bg__vignette {
-    position: absolute; inset: 0;
-    background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,0.65) 100%);
-}
+.bill, .why { padding: clamp(5rem, 14vh, 9rem) clamp(1.4rem, 4.4vw, 4rem); }
+.bill { display: grid; grid-template-columns: 1.25fr 1fr; align-items: center; gap: 3rem; }
+.bill h2, .why h2 { max-width: 13em; color: #f0f0de; font: 400 clamp(2rem, 3.7vw, 3.5rem) / 1.12 "Commit Mono", monospace; letter-spacing: -0.06em; text-wrap: balance; }
+.text p, .why p { max-width: 36em; font-size: 1.15rem; }
+.text p { margin-top: 1.4rem; }
+.paper { justify-self: center; font-size: clamp(0.85rem, 1.25vw, 1.15rem); transform: rotate(1.6deg); filter: drop-shadow(0 1.4rem 2rem rgb(0 0 0 / 0.5)); }
+.why { display: grid; grid-template-columns: 1fr 1.25fr; gap: 2rem 4rem; border-top: 1px solid var(--line); }
+.why p + p { margin-top: 1.3rem; }
+.why .command { font-size: 2rem; }
 
-@keyframes kew-drift-a {
-    0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
-    100% { transform: translate3d(6vmax, 4vmax, 0) rotate(24deg) scale(1.15); }
-}
-@keyframes kew-drift-b {
-    0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
-    100% { transform: translate3d(-5vmax, 6vmax, 0) rotate(-18deg) scale(1.1); }
-}
-@keyframes kew-drift-c {
-    0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
-    100% { transform: translate3d(4vmax, -6vmax, 0) rotate(12deg) scale(1.08); }
-}
-@keyframes kew-flicker {
-    0%, 100% { opacity: 0.55; }
-    47%      { opacity: 0.6; }
-    48%      { opacity: 0.35; }
-    49%      { opacity: 0.6; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .kew-bg__orb--a,
-    .kew-bg__orb--b,
-    .kew-bg__orb--c,
-    .kew-bg__scanlines,
-    .kew-cursor { animation: none !important; }
+@media (max-width: 900px) {
+    .session { grid-template: auto auto auto / 1fr; height: auto; }
+    .main { padding-bottom: 2rem; }
+    .pitch { font-size: 1.15rem; }
+    .talk { margin-top: 1.5rem; min-height: 13rem; }
+    .panes { border-left: 0; border-top: 1px solid var(--line); }
+    .panes section { flex: none; min-height: 13.5rem; padding: 1rem 1.4rem; }
+    .status { gap: 1rem; font-size: 0.9rem; }
+    .end { display: none; }
+    .bill, .why { grid-template-columns: 1fr; }
+    .paper { font-size: min(3.9vw, 1.1rem); }
 }
 </style>

@@ -103,7 +103,8 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
             <section class="chapter snap">
                 <div class="copy hero">
                     <h1>Baro</h1>
-                    <p class="lead">A small round companion that feels the room around it. I’m building it in Rust, from the circuit board up.</p>
+                    <p class="lead">A small round companion that feels the room around it. Nobody asked for one. I’m building it for fun, to see if I can make a whole device myself, from the circuit board up.</p>
+                    <p class="small">This is my 3D sketch of it. The sensors and screens work today. The eyes come next.</p>
                     <div class="try">
                         <p id="baro-room">Change the room and see how it takes it.</p>
                         <div class="choices" role="group" aria-labelledby="baro-room">
@@ -118,7 +119,7 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
             <section class="chapter right snap">
                 <div class="copy">
                     <h2>Hold the face and the numbers appear</h2>
-                    <p>The eyes tell you how things are. When you want to know why, press and hold. These are the real screens from the firmware’s simulator.</p>
+                    <p>The eyes are there to tell you how things are. When you want to know why, press and hold. These are the real screens from the firmware’s simulator.</p>
                     <div class="choices" role="group" aria-label="Choose a screen">
                         <button v-for="s in screens" :key="s.id" type="button" :aria-pressed="screenId === s.id" @click="screenId = s.id">{{ s.label }}</button>
                     </div>
