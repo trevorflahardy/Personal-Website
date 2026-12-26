@@ -14,6 +14,7 @@
         "@fontsource-variable/martian-mono": "^6.0.0",
         "@fontsource-variable/noto-sans": "^6.0.0",
         "@fontsource-variable/onest": "^6.0.0",
+        "@fontsource/departure-mono": "^6.0.0",
         "@fontsource/libertinus-serif": "^6.0.0",
         "@vueuse/motion": "^3.0.3",
         "axios": "^1.13.2",
@@ -212,6 +213,8 @@
     "@fontsource-variable/noto-sans": ["@fontsource-variable/noto-sans@6.0.0", "", {}, "sha512-fww9BuRXNVZvC0clVIkEo4wNAAuE0evMGOzm8/ZgETjBh0a1GUHLfImlFGvUlopL+6Fu6hGCr2i4dctNTB68DA=="],
 
     "@fontsource-variable/onest": ["@fontsource-variable/onest@6.0.0", "", {}, "sha512-C6z7s2ppDb5LswVFjhdGD5tfd39xLfPnLLTKo9fG6ZaLdGjPt7CZde/bfDOFJnHNScr9klWuMW0GwN9bodgw6Q=="],
+
+    "@fontsource/departure-mono": ["@fontsource/departure-mono@6.0.0", "", {}, "sha512-H6id4YtxGNuz7ancx7iCdxi25M8DI4j46F6fy/d3UYDkHxhmXJ9x1JmKcylO7rW3tVeT9gNrOWlXxH78VmVx4A=="],
 
     "@fontsource/libertinus-serif": ["@fontsource/libertinus-serif@6.0.0", "", {}, "sha512-4VfphImmzsh5mQ4HesUXPL3vjptrg/gzsidBInc9i4yI6FWMYBGusp+0RvW33jyi6HRDHmeKQBLLQJH3klci0A=="],
 

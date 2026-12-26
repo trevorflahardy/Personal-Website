@@ -81,6 +81,6 @@ a:focus-visible { outline: 3px solid var(--blue); outline-offset: 4px; }
     .why { font-size: 1.2rem; }
     .site p { font-size: 1.15rem; }
 }
-:global(.dark) .site { background: #11153d; color: #eef0ff; }
-:global(.dark) .site a { color: #aab4ff; }
+:global(.dark .site) { background: #11153d; color: #eef0ff; }
+:global(.dark .site a) { color: #aab4ff; }
 </style>
