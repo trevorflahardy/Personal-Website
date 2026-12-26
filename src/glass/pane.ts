@@ -58,26 +58,43 @@ const FINISH_SIZE = 64;
 
 /**
  * Finish of the glass across its cross-section, read through uv.x. The green
- * channel scales roughness (frosted face, polished edge). The red channel
- * scales transmission (tinted face, clear edge).
+ * channel scales roughness (frosted face, polished edge). The red channel is
+ * how much of the face's tone applies (all of it, down to none at the rim). The
+ * blue channel is a fine line of light where the face turns over.
  */
 function createFinishMap(): DataTexture {
-    const map = new DataTexture(new Uint8Array(FINISH_SIZE * 4), FINISH_SIZE, 1);
-    map.minFilter = map.magFilter = LinearFilter;
-    return map;
-}
-
-function writeFinish(map: DataTexture, faceTransmission: number) {
-    const data = map.image.data as Uint8Array;
+    const data = new Uint8Array(FINISH_SIZE * 4);
     for (let i = 0; i < FINISH_SIZE; i++) {
         const t = Math.min(1, i / (FINISH_SIZE - 1) / 0.6);
         const polish = t * t * (3 - 2 * t);
-        data[i * 4] = 255 * (faceTransmission + (1 - faceTransmission) * polish);
+        data[i * 4] = 255 * (1 - polish);
         data[i * 4 + 1] = 255 * (1 - 0.86 * polish);
+        const line = (i / (FINISH_SIZE - 1) - 0.42) / 0.2;
+        data[i * 4 + 2] = 255 * Math.exp(-line * line);
         data[i * 4 + 3] = 255;
     }
+    const map = new DataTexture(data, FINISH_SIZE, 1);
+    map.minFilter = map.magFilter = LinearFilter;
     map.needsUpdate = true;
+    return map;
 }
+
+/**
+ * How the frosted face changes the light that comes through it: scale it, lift
+ * it, then hold bright spots under a ceiling so white text stays readable.
+ * Apple describes the same idea: glass that limits the range of the background.
+ */
+const toneChunk = /* glsl */ `
+    #include <transmission_fragment>
+    {
+        vec3 through = transmitted.rgb;
+        vec3 toned = through * toneGain + toneLift;
+        float luma = dot(toned, vec3(0.2126, 0.7152, 0.0722));
+        toned *= pow(1.0 + pow(luma / toneCeiling, 4.0), -0.25);
+        totalDiffuse = mix(through, toned * toneDim, toneAmount * texelRoughness.r);
+        totalDiffuse += toneRim * toneAmount * texelRoughness.b;
+    }
+`;
 
 function createGeometry(): BufferGeometry {
     const rings = EDGE_STEPS + 1;
@@ -158,11 +175,16 @@ const shadowFragment = /* glsl */ `
     }
 `;
 
-/** How the glass is mixed for a theme. */
+/** How the glass is mixed for a theme. All values are linear light. */
 export interface GlassLook {
-    tint: Color;
-    /** Share of light that passes through the frosted face, 0 to 1. */
-    transmission: number;
+    gain: Color;
+    lift: Color;
+    /** Brightest luminance the frosted face may show, 0 to 1. */
+    ceiling: number;
+    /** Light along the edge of the face. */
+    rim: number;
+    /** Extra darkening for sidebars, 1 for none. */
+    sidebar: number;
     shadow: number;
     caustic: Color;
 }
@@ -174,7 +196,14 @@ export class GlassPane {
     private readonly shadowMaterial: ShaderMaterial;
     private readonly shadowGeometry = new PlaneGeometry(1, 1);
     private readonly finish = createFinishMap();
-    private faceTransmission = -1;
+    private readonly tone = {
+        toneGain: { value: new Color(1, 1, 1) },
+        toneLift: { value: new Color(0, 0, 0) },
+        toneCeiling: { value: 1 },
+        toneDim: { value: 1 },
+        toneAmount: { value: 0 },
+        toneRim: { value: 0 },
+    };
     private layoutKey = "";
 
     width = 0;
@@ -191,19 +220,28 @@ export class GlassPane {
         readonly element: HTMLElement,
         private readonly radius: number,
         private readonly bevel: number,
+        private readonly sidebar: boolean,
     ) {
         this.material = new MeshPhysicalMaterial({
             metalness: 0,
             transmission: 1,
             roughnessMap: this.finish,
-            transmissionMap: this.finish,
             ior: 1.5,
-            thickness: 70,
-            dispersion: 5,
+            thickness: 40,
+            dispersion: 2,
             // Soft on the face, so lights glow there, and sharp along the edge.
             clearcoatRoughness: 0.5,
             clearcoatRoughnessMap: this.finish,
         });
+        this.material.onBeforeCompile = (shader) => {
+            Object.assign(shader.uniforms, this.tone);
+            shader.fragmentShader = shader.fragmentShader
+                .replace(
+                    "void main() {",
+                    "uniform vec3 toneGain, toneLift;\nuniform float toneCeiling, toneDim, toneAmount, toneRim;\nvoid main() {",
+                )
+                .replace("#include <transmission_fragment>", toneChunk);
+        };
         this.shadowMaterial = new ShaderMaterial({
             vertexShader: shadowVertex,
             fragmentShader: shadowFragment,
@@ -270,16 +308,16 @@ export class GlassPane {
         const p = this.presence;
         const m = this.material;
         this.group.visible = p > 0.002 && this.width > 2 && this.height > 2;
-        const face = 1 - (1 - look.transmission) * p;
-        if (Math.abs(face - this.faceTransmission) > 0.002) {
-            this.faceTransmission = face;
-            writeFinish(this.finish, face);
-        }
-        m.color.setRGB(1, 1, 1).lerp(look.tint, p);
+        this.tone.toneGain.value.copy(look.gain);
+        this.tone.toneLift.value.copy(look.lift);
+        this.tone.toneCeiling.value = look.ceiling;
+        this.tone.toneDim.value = this.sidebar ? look.sidebar : 1;
+        this.tone.toneAmount.value = p;
+        this.tone.toneRim.value = look.rim;
         m.roughness = frost * p;
-        m.thickness = 70 * p;
+        m.thickness = 40 * p;
         m.specularIntensity = p;
-        m.clearcoat = p;
+        m.clearcoat = 0.6 * p;
         const u = this.shadowMaterial.uniforms;
         u.strength.value = look.shadow * p;
         u.causticColor.value.copy(look.caustic).multiplyScalar(p);

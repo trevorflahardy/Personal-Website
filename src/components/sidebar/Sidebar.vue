@@ -13,7 +13,7 @@ function toggleHamburger() {
 <template>
   <nav class="w-full">
     <!-- Represents the desktop sidebar. This sidebar is always visible on desktop-->
-    <div v-glass-pane class="hidden xl:flex h-full w-full transform-gpu outline-1 outline-gray-300 dark:outline-gray-500 rounded-3xl"
+    <div v-glass-pane="{ sidebar: true }" class="hidden xl:flex h-full w-full transform-gpu outline-1 outline-gray-300 dark:outline-gray-500 rounded-3xl"
       data-tilt data-tilt-max="0.5" data-tilt-reverse="true">
       <Content v-model="isHamburgerOpen" />
     </div>

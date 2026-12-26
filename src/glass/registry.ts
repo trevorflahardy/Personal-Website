@@ -8,6 +8,8 @@ export interface GlassPaneOptions {
     radius?: number;
     /** Width of the polished edge in CSS px. */
     bevel?: number;
+    /** Darker glass, which sets navigation apart from content. */
+    sidebar?: boolean;
 }
 
 export type GlassMode = "css" | "webgl";

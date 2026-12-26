@@ -158,13 +158,6 @@ const exitFullBleed = () => {
 			rgba(255, 255, 255, 0.12));
 }
 
-html:not(.dark) .scroll-progress {
-	background: linear-gradient(to right,
-			rgba(15, 23, 42, 0.5),
-			rgba(15, 23, 42, 0.25) 70%,
-			rgba(15, 23, 42, 0.1));
-}
-
 .shell {
 	--sidebar-w: 256px;
 	/* What the sidebar takes from the window's left side. */

@@ -213,14 +213,6 @@ html:not(.dark) .still-night {
     opacity: 1;
 }
 
-html:not(.dark) .stops:not(.stops--table) .stop {
-    color: rgb(28 28 30 / 0.8);
-}
-
-html:not(.dark) .stops:not(.stops--table) .stop-name {
-    text-shadow: 0 1px 8px rgb(255 255 255 / 0.7);
-}
-
 .swap-enter-active {
     transition: opacity 420ms ease 260ms;
 }
