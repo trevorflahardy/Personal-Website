@@ -1,6 +1,6 @@
 ---
 name: page-home
-description: Design thesis and rules for the home page, a tiny living town on the room's coffee table. and the windows around the visitor that show projects and jobs. Use when editing src/pages/home, src/worlds, public/worlds, public/windows, tools/table-worlds or tools/project-windows.
+description: Design thesis and rules for the home page, a tiny living town on the room's coffee table, and the windows around the visitor that show projects and jobs. Use when editing src/pages/home, src/worlds, public/worlds, public/windows, tools/table-worlds or tools/project-windows.
 ---
 
 # Home page: a town on the coffee table
