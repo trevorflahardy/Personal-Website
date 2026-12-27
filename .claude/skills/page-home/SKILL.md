@@ -19,7 +19,7 @@ The visitor is sitting in the room. As they scroll they stand up and look down o
 - **Something happens everywhere**: on scroll, on its own, and when the visitor presses the button.
 - **Nothing gets ready while the camera moves.** `load()` in `table.ts` prepares everything in small steps while the visitor reads, and `warm.ts` sends it to the graphics card. Anything added later must be in the scene before `warmUp` runs.
 - **Few draw calls.** `weld.ts` joins the pieces of a model, and `town.ts` leaves out what is off screen. On phones the town has fewer pixels, a smaller shadow map and a cheaper blur (`LITE`).
-- **One swipe, one stop** on touch screens (`swipe.ts`). A long panel under the finger scrolls first. Buttons to hold need `data-hold`.
+- **One swipe, one stop** on touch screens (`swipe.ts`). A long panel under the finger scrolls first. Buttons to hold need `data-hold`. `touch-action` keeps the browser from scrolling as well, so new scrolling panels need `overscroll-contain`.
 - **The near side stays low**, so nothing stands between the camera and a stop.
 - **Words are solid 3D**, white Inter Display with a thin edge and a soft shadow behind, and turn to face the camera. No chunky outlines or rounded fonts. SF Pro's licence does not allow it here. One callout is lit at a time.
 - **The window floats in the room** on wide screens. Its place is `--window-x`, `-y`, `-w` and `-h` in `src/index.css`, which the intro film's last frame must match. Panels inside it use container sizes (`@2xl:`), not screen sizes.
