@@ -30,8 +30,8 @@ export const PHOTO = {
 };
 
 /** The middle of the tabletop. */
-export const TABLE = new Vector3(-0.02, 0.38, -2.035);
-const TOP = { half: 0.855, radius: 0.27, thickness: 0.05 };
+export const TABLE = new Vector3(0, 0.4, -1.35);
+const TOP = { x: 0.85, z: 0.55, power: 5, thickness: 0.05 };
 
 const vertexShader = /* glsl */ `
     varying vec3 vAt;
@@ -100,25 +100,26 @@ export class RoomModel {
         sofa(2.66, 0.4, 0.28, 0.6, -3.4);
 
         this.wood = new MeshStandardMaterial({ map: grain(), roughness: 0.55 });
+        // A superellipse: a rectangle whose sides and corners are one curve.
         const outline = new Shape();
-        const straight = TOP.half - TOP.radius;
-        outline.moveTo(-straight, -TOP.radius);
-        outline.lineTo(straight, -TOP.radius);
-        outline.absarc(straight, 0, TOP.radius, -Math.PI / 2, Math.PI / 2);
-        outline.lineTo(-straight, TOP.radius);
-        outline.absarc(-straight, 0, TOP.radius, Math.PI / 2, (Math.PI * 3) / 2);
+        for (let i = 0; i < 160; i++) {
+            const a = (i / 160) * Math.PI * 2;
+            const round = (v: number) => Math.sign(v) * Math.abs(v) ** (2 / TOP.power);
+            const [x, y] = [round(Math.cos(a)) * TOP.x, round(Math.sin(a)) * TOP.z];
+            if (i) outline.lineTo(x, y);
+            else outline.moveTo(x, y);
+        }
         const slab = new ExtrudeGeometry(outline, {
             depth: TOP.thickness - 0.012,
             bevelSize: 0.006,
             bevelThickness: 0.006,
             bevelSegments: 3,
-            curveSegments: 40,
         });
         const top = new Mesh(slab.rotateX(-Math.PI / 2).translate(0, -TOP.thickness + 0.006, 0), this.wood);
         top.position.copy(TABLE);
         top.receiveShadow = true;
         this.group.add(top);
-        for (const [x, z] of [[-0.62, 0.13], [0.62, 0.13], [-0.62, -0.13], [0.62, -0.13]]) {
+        for (const [x, z] of [[-0.62, 0.36], [0.62, 0.36], [-0.62, -0.36], [0.62, -0.36]]) {
             const leg = new Mesh(new CylinderGeometry(0.045, 0.045, TABLE.y - 0.04, 20), this.wood);
             leg.position.set(TABLE.x + x, (TABLE.y - 0.04) / 2, TABLE.z + z);
             this.group.add(leg);
