@@ -191,7 +191,7 @@ watch(project, () => requestAnimationFrame(() => table.wake()));
 </script>
 
 <template>
-    <section class="around" aria-labelledby="built" @wheel="onWheel">
+    <section class="round" aria-labelledby="built" @wheel="onWheel">
         <h2 id="built">Things I’ve built</h2>
         <div class="circle" :class="{ 'circle--held': dragging }" @pointerdown="onDown">
             <a v-for="(item, i) in projects" :key="item.slug" ref="panes" class="pane" :href="router.resolve({ name: item.to }).href"
@@ -213,7 +213,7 @@ watch(project, () => requestAnimationFrame(() => table.wake()));
 </template>
 
 <style scoped>
-.around {
+.round {
     --w: min(62cqw, (100cqh - 13.5rem) * 1.6);
     position: absolute;
     inset: 0;
@@ -333,6 +333,7 @@ h2 {
 .blurb {
     font-size: 0.9375rem;
     line-height: 1.35;
+    text-wrap: balance;
     color: rgb(255 255 255 / 0.85);
 }
 
@@ -371,8 +372,32 @@ h2 {
     transform: scale(0.95);
 }
 
+/* A phone on its side: the windows matter more than the words. */
+@container (max-height: 25rem) {
+    .round {
+        --w: min(62cqw, (100cqh - 4.6rem) * 1.6);
+        gap: 0.7rem;
+    }
+
+    h2,
+    .blurb {
+        position: absolute;
+        clip-path: inset(50%);
+    }
+
+    .label {
+        width: 25rem;
+        padding: 0.3rem 0.4rem;
+    }
+
+    .turn,
+    .open {
+        height: 2.4rem;
+    }
+}
+
 @media (max-aspect-ratio: 4/5) {
-    .around {
+    .round {
         --w: min(74cqw, (100cqh - 15rem) * 0.557);
     }
 
@@ -385,12 +410,18 @@ h2 {
     }
 
     .label {
-        gap: 0.5rem;
-        padding: 0.6rem;
+        gap: 0.4rem;
+        padding: 0.6rem 0.5rem;
+    }
+
+    .turn {
+        width: 2.5rem;
+        height: 2.5rem;
     }
 
     .open {
-        padding: 0 0.9rem;
+        height: 2.5rem;
+        padding: 0 0.8rem;
     }
 
     .name {

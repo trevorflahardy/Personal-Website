@@ -128,7 +128,7 @@ h2 {
 
 .stack {
     position: relative;
-    grid-column: 1;
+    grid-area: 2 / 1;
 }
 
 .job {
@@ -380,6 +380,12 @@ h3 {
 }
 
 @container (max-width: 34rem) {
+    .figure {
+        /* Beside the link. */
+        max-width: calc(100% - 7.5rem);
+        line-height: 1.3;
+    }
+
     .figure strong {
         display: block;
     }
@@ -430,6 +436,52 @@ h3 {
     .hello {
         margin-top: 0.4rem;
         padding-block: 0.5rem;
+    }
+}
+
+/* A phone on its side has room for the panes and the dates. */
+@container (max-height: 25rem) {
+    .past {
+        --strip: 1.6rem;
+        padding-right: 5rem;
+    }
+
+    h2,
+    .hello {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+    }
+
+    .stack {
+        margin-top: calc(var(--strip) * 2);
+    }
+
+    h3 {
+        padding-top: 0.2rem;
+    }
+
+    .rest {
+        inset-block: 2.6rem 0.6rem;
+    }
+
+    .period {
+        margin: 0;
+    }
+
+    .summary {
+        margin-top: 0.2rem;
+    }
+
+    .figure {
+        display: none;
+    }
+
+    .site {
+        top: -2.2rem;
+        bottom: auto;
     }
 }
 
