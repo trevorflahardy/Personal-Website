@@ -95,7 +95,7 @@ export class Weather {
 
     /** `p` is the scroll position in stops, and `shown` fades the sky in. */
     update(time: number, p: number, shown: number, night: number) {
-        const wet = ramp(p, 0.45, 0.75) * (1 - ramp(p, 1.3, 1.6));
+        const wet = ramp(p, 0.72, 0.96) * (1 - ramp(p, 1.3, 1.6));
         this.gloom = wet * shown;
         this.group.visible = shown > 0.01;
         if (!this.group.visible) return;
