@@ -442,7 +442,7 @@ export class GlassStage {
         if (this.slowFrames.length < 45) return;
         const median = this.slowFrames.sort((a, b) => a - b)[22];
         this.slowFrames = [];
-        if (median < 26) return;
+        if (median < 26 || this.table?.simplify()) return;
         if (this.quality > 0.5) {
             this.quality = Math.max(0.5, this.quality - 0.2);
             this.resize();

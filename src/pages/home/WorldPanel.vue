@@ -24,7 +24,7 @@ onBeforeUnmount(release);
     <div class="flex h-full flex-col items-start p-6">
         <h2 class="text-2xl font-semibold tracking-tight text-white">{{ copy.title }}</h2>
         <p class="mt-2 text-[0.9375rem] leading-relaxed text-white/80">{{ copy.body }}</p>
-        <button type="button" class="action mt-auto" @pointerdown="press" @pointerup="release" @pointerleave="release"
+        <button type="button" data-hold class="action mt-auto" @pointerdown="press" @pointerup="release" @pointerleave="release"
             @pointercancel="release" @contextmenu.prevent @keydown.space.prevent="onKey" @keydown.enter.prevent="onKey" @keyup="release">
             {{ copy.action }}
         </button>

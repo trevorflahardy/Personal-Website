@@ -18,6 +18,9 @@ The visitor is sitting in the room. As they scroll they stand up and look down o
 - **Nantucket homes**: grey shingle, white, pale blue, yellow or sage, with white trim, hydrangeas and backyards with pools.
 - **Always looking down a little.** Stops are framed wide enough to see what is around them.
 - **Something happens everywhere**: on scroll, on its own, and when the visitor presses the button.
+- **Nothing gets ready while the camera moves.** `load()` in `table.ts` prepares everything in small steps while the visitor reads, and `warm.ts` sends it to the graphics card. Anything added later must be in the scene before `warmUp` runs.
+- **Few draw calls.** `weld.ts` joins the pieces of a model, and `town.ts` leaves out what is off screen. On phones the town has fewer pixels, a smaller shadow map and a cheaper blur (`LITE`).
+- **One swipe, one stop** on touch screens (`swipe.ts`). A long panel under the finger scrolls first. Buttons to hold need `data-hold`.
 - **The near side stays low**, so nothing stands between the camera and a stop.
 - **Words are solid 3D**, white Inter Display with a thin edge and a soft shadow behind, and turn to face the camera. No chunky outlines or rounded fonts. SF Pro's licence does not allow it here. One callout is lit at a time.
 - **The window floats in the room** on wide screens. Its place is `--window-x`, `-y`, `-w` and `-h` in `src/index.css`, which the intro film's last frame must match. Panels inside it use container sizes (`@2xl:`), not screen sizes.
@@ -30,6 +33,7 @@ The visitor is sitting in the room. As they scroll they stand up and look down o
 | `table.ts` | Camera flight, light, drawing |
 | `map.ts` | Roads, shore, creek and where the stops are. Shared with `town.mjs`, so plain data and maths only |
 | `town.ts` | Houses, boats, traffic, parked cars, walkers, street and pool light |
+| `match.ts` | Pickleball rules, ball flight and who runs where. `court.ts` poses the players from it, and `scoreboard.ts` shows it |
 | `weather.ts` | Clouds, rain, birds (Trev does not want a rainbow) |
 | `world.ts` with `garage.ts`, `gym.ts`, `court.ts` | The three stops |
 | `room.ts` | The room and table in 3D, from the two photos |

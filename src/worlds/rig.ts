@@ -7,6 +7,8 @@ const THIGH = 0.44;
 const SHIN = 0.44;
 const UPPER_ARM = 0.29;
 const FOREARM = 0.29;
+/** From the elbow to the middle of a paddle in the hand. */
+const TO_PADDLE = 0.57;
 export const STANDING_HIPS = THIGH + SHIN + 0.08;
 const ANKLE = 0.08;
 
@@ -25,6 +27,7 @@ export class Person {
     readonly torso: Object3D;
     readonly head: Object3D;
     private readonly parts: Record<string, Object3D> = {};
+    private readonly paddle: Object3D | undefined;
 
     constructor(scene: Object3D, name: string) {
         const find = (part: string) => {
@@ -36,6 +39,7 @@ export class Person {
         this.hips = find(`${name}_hips`);
         this.torso = find(`${name}_torso`);
         this.head = find(`${name}_head`);
+        this.paddle = scene.getObjectByName(`${name}_forearm_r_paddle`);
         for (const side of ["l", "r"]) {
             for (const part of ["arm", "forearm", "leg", "shin", "foot"]) {
                 this.parts[`${part}_${side}`] = find(`${name}_${part}_${side}`);
@@ -53,6 +57,26 @@ export class Person {
         this.root.localToWorld(local);
         this.torso.worldToLocal(local);
         solve(this.parts[`arm_${side}`], this.parts[`forearm_${side}`], local, UPPER_ARM, FOREARM, pole);
+    }
+
+    /**
+     * Like `reach`, but brings the middle of the paddle to `target`, with its
+     * face turned to `facing`. Both are in the space of the whole figure.
+     */
+    swing(target: Vector3, facing: Vector3, pole: Vector3) {
+        this.root.updateWorldMatrix(true, true);
+        local.copy(target);
+        this.root.localToWorld(local);
+        this.torso.worldToLocal(local);
+        solve(this.parts.arm_r, this.parts.forearm_r, local, UPPER_ARM, TO_PADDLE, pole);
+        if (!this.paddle) return;
+        // Turn the wrist, which only rolls around the forearm.
+        this.root.getWorldQuaternion(inverse);
+        local.copy(facing).applyQuaternion(inverse);
+        this.parts.forearm_r.updateWorldMatrix(true, false);
+        this.parts.forearm_r.getWorldQuaternion(inverse).invert();
+        local.applyQuaternion(inverse);
+        this.paddle.rotation.y = Math.atan2(local.x, local.z);
     }
 
     /** Plants a foot at (x, z) on the floor, with the knee bending forward. */

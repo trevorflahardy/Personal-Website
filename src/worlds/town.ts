@@ -3,6 +3,7 @@ import {
     AnimationMixer,
     CanvasTexture,
     Color,
+    Frustum,
     Group,
     InstancedMesh,
     Matrix4,
@@ -10,9 +11,11 @@ import {
     MeshBasicMaterial,
     PlaneGeometry,
     Quaternion,
+    Sphere,
     Vector3,
     type AnimationClip,
     type BufferGeometry,
+    type Camera,
     type Material,
     type MeshStandardMaterial,
     type Object3D,
@@ -21,6 +24,7 @@ import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { clamp01, lerp, pop, ramp } from "./ease";
 import { onPlot, ROAD, Way } from "./map";
+import { weld, weldParts } from "./weld";
 
 // The map between the three stops: homes, shops and woods, cars on the road,
 // boats in the bay and people out for a walk. Built by tools/table-worlds/town.mjs.
@@ -31,8 +35,6 @@ const PAVEMENT = 0.12;
 const onMain = (x: number, z: number) => z > 9 && z < 23 && Math.abs(x) < 17;
 
 interface Copy {
-    mesh: InstancedMesh;
-    index: number;
     position: Vector3;
     turn: Quaternion;
     scale: Vector3;
@@ -40,6 +42,17 @@ interface Copy {
     order: number;
     /** Boats rise and fall with the water. */
     afloat: boolean;
+    /** Where it is now, and how far it reaches from there. */
+    now: Matrix4;
+    reach: number;
+}
+
+/** A repeated model. Only the copies in view are handed to the graphics card. */
+interface Batch {
+    mesh: InstancedMesh;
+    copies: Copy[];
+    /** Which copies were handed over last, to skip the work when nothing changed. */
+    shown: string;
 }
 
 interface Car {
@@ -98,6 +111,12 @@ const STANDING: [string, string, number, number, number][] = [
     ["child", "dance", ...onPlot("court", -2.4, -9.2), 10],
 ];
 
+/** How far a tall house throws its shadow, in metres. */
+const SHADOW = 7;
+/** How far a person and their shadow reach. */
+const PERSON = 3;
+const view = new Frustum();
+const sphere = new Sphere();
 const matrix = new Matrix4();
 const scale = new Vector3();
 const place = new Vector3();
@@ -110,11 +129,11 @@ export class Town {
     private readonly land = new Group();
     private readonly sea = new Group();
     private readonly copies: Copy[] = [];
-    private readonly batches: InstancedMesh[] = [];
+    private readonly batches: Batch[] = [];
     private readonly cars: Car[] = [];
     private readonly walkers: Walker[] = [];
     private readonly life = new Group();
-    private readonly mixers: AnimationMixer[] = [];
+    private readonly people: { body: Object3D; mixer: AnimationMixer }[] = [];
     private readonly glows = new Set<MeshStandardMaterial>();
     private readonly water = new Set<MeshStandardMaterial>();
     private readonly beam: MeshBasicMaterial;
@@ -122,7 +141,7 @@ export class Town {
     private readonly pools = new Group();
     private grown = -1;
 
-    constructor(town: GLTF, traffic: GLTF, people: GLTF) {
+    constructor(town: GLTF, traffic: GLTF, people: GLTF, private readonly lite: boolean) {
         const lamps = this.plant(town.scene);
         this.beam = new MeshBasicMaterial({ map: fan(), color: 0xffe2a8, transparent: true, blending: AdditiveBlending, depthWrite: false });
         this.pool = new MeshBasicMaterial({ map: spot(), color: 0xffc67a, transparent: true, blending: AdditiveBlending, depthWrite: false });
@@ -164,14 +183,25 @@ export class Town {
             const mesh = new InstancedMesh(geometry, nodes[0].material as Material, nodes.length);
             mesh.castShadow = mesh.receiveShadow = true;
             mesh.frustumCulled = false;
-            nodes.forEach((node, index) => {
+            geometry.computeBoundingSphere();
+            const { center, radius } = geometry.boundingSphere!;
+            const copies = nodes.map((node): Copy => {
                 const position = new Vector3();
                 const turn = new Quaternion();
                 const size = new Vector3();
                 node.matrixWorld.decompose(position, turn, size);
-                this.copies.push({ mesh, index, position, turn, scale: size, order: clamp01(Math.hypot(position.x, position.z * 1.3) / 58), afloat: boats.has(node) });
+                return {
+                    position,
+                    turn,
+                    scale: size,
+                    order: clamp01(Math.hypot(position.x, position.z * 1.3) / 58),
+                    afloat: boats.has(node),
+                    now: node.matrixWorld.clone(),
+                    reach: (center.length() + radius) * Math.max(size.x, size.y, size.z),
+                };
             });
-            this.batches.push(mesh);
+            this.copies.push(...copies);
+            this.batches.push({ mesh, copies, shown: "" });
             this.group.add(mesh);
         }
         for (const [base, mesh] of bases) {
@@ -184,7 +214,15 @@ export class Town {
     }
 
     private drive(scene: Object3D) {
-        const shade = (root: Object3D) => root.traverse((node) => (node.castShadow = node.receiveShadow = true));
+        // The road is far away on a phone, so there the wheels need not turn.
+        for (const name of new Set([...TRAFFIC, ...PARKED].map(([name]) => name))) {
+            (this.lite ? weld : weldParts)(scene.getObjectByName(name)!);
+        }
+        const shade = (root: Object3D) =>
+            root.traverse((node) => {
+                node.receiveShadow = true;
+                node.castShadow = !node.parent?.name.startsWith("wheel");
+            });
         const flat = new PlaneGeometry(2.4, 5).rotateX(-Math.PI / 2).translate(0, 0.09, 4.6);
         const make = (name: string, color?: number) => {
             const body = scene.getObjectByName(name)!.clone();
@@ -231,8 +269,8 @@ export class Town {
             action.timeScale = speed;
             action.play();
             // Nobody walks in step.
-            mixer.update(this.mixers.length * 0.37);
-            this.mixers.push(mixer);
+            mixer.update(this.people.length * 0.37);
+            this.people.push({ body, mixer });
             this.life.add(body);
             return body;
         };
@@ -257,9 +295,9 @@ export class Town {
                 const from = 0.3 + copy.order * 0.42;
                 const size = Math.max(pop(growth, from, from + 0.26), 0.0001);
                 scale.copy(copy.scale).multiplyScalar(size);
-                copy.mesh.setMatrixAt(copy.index, matrix.compose(copy.position, copy.turn, scale));
-                copy.mesh.instanceMatrix.needsUpdate = true;
+                copy.now.compose(copy.position, copy.turn, scale);
             }
+            this.batches.forEach((batch) => (batch.shown = ""));
         }
         // The tide moves the water's edge up and down the sand.
         const swell = Math.sin(time * 0.7) * 0.05;
@@ -269,8 +307,7 @@ export class Town {
             place.copy(copy.position);
             place.y += swell + Math.sin(time * 1.1 + copy.position.x) * 0.07;
             tilt.setFromAxisAngle(FORE, Math.sin(time * 0.9 + copy.position.z) * 0.04).premultiply(copy.turn);
-            copy.mesh.setMatrixAt(copy.index, matrix.compose(place, tilt, copy.scale));
-            copy.mesh.instanceMatrix.needsUpdate = true;
+            copy.now.compose(place, tilt, copy.scale);
         }
         this.life.visible = growth > 0.7;
         const arrive = Math.max(ramp(growth, 0.72, 0.98), 0.001);
@@ -290,7 +327,7 @@ export class Town {
             body.quaternion.setFromAxisAngle(UP, speed > 0 ? heading : heading + Math.PI);
             body.scale.setScalar(arrive);
         }
-        if (this.life.visible) this.mixers.forEach((mixer) => mixer.update(dt));
+        this.group.visible = growth > 0.01;
 
         for (const material of this.glows) {
             material.emissive.copy(WINDOW);
@@ -304,6 +341,35 @@ export class Town {
         this.beam.opacity = night * 0.55;
         this.pool.opacity = night * 0.5 * ramp(growth, 0.8, 1);
         this.pools.visible = this.pool.opacity > 0.01;
+    }
+
+    /** Leaves out and holds still what is off screen, apart from what could throw a shadow into view. */
+    cull(camera: Camera, dt: number) {
+        this.group.updateWorldMatrix(true, false);
+        view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(this.group.matrixWorld));
+        for (const { body, mixer } of this.people) {
+            sphere.center.copy(body.position);
+            sphere.radius = PERSON;
+            body.visible = view.intersectsSphere(sphere);
+            if (body.visible && this.life.visible) mixer.update(dt);
+        }
+        for (const batch of this.batches) {
+            const { mesh, copies } = batch;
+            let shown = "";
+            let count = 0;
+            for (const [i, copy] of copies.entries()) {
+                sphere.center.setFromMatrixPosition(copy.now);
+                sphere.radius = copy.reach + SHADOW;
+                if (!view.intersectsSphere(sphere)) continue;
+                shown += `${i},`;
+                mesh.setMatrixAt(count++, copy.now);
+            }
+            mesh.visible = count > 0;
+            if (shown === batch.shown && !copies[0].afloat) continue;
+            batch.shown = shown;
+            mesh.count = count;
+            mesh.instanceMatrix.needsUpdate = true;
+        }
     }
 
     /** Windows elsewhere can share the town's evening light. */
@@ -321,7 +387,7 @@ export class Town {
             node.geometry.dispose();
             (node.material as Material).dispose();
         });
-        this.batches.forEach((mesh) => mesh.dispose());
+        this.batches.forEach(({ mesh }) => mesh.dispose());
         this.beam.map?.dispose();
         this.pool.map?.dispose();
     }

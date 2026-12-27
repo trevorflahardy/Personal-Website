@@ -39,6 +39,8 @@ export interface RoomView {
  */
 const OVERSCAN = 1.08;
 
+const LITE = window.matchMedia("(pointer: coarse)").matches;
+
 const vertexShader = /* glsl */ `
     varying vec2 vUv;
     varying vec4 vClip;
@@ -79,12 +81,12 @@ const fragmentShader = /* glsl */ `
         vec3 sum = texture2D(town, uv).rgb;
         if (soft < 0.01) return neutral(sum);
         sum = texture2D(town, uv, soft * 2.2).rgb;
-        for (int i = 0; i < 12; i++) {
+        for (int i = 0; i < TAPS; i++) {
             float a = float(i) * 2.399963;
-            vec2 at = vec2(cos(a), sin(a)) * sqrt(float(i) + 1.0) * 0.0019 * soft;
+            vec2 at = vec2(cos(a), sin(a)) * sqrt(float(i) + 1.0) * REACH * soft;
             sum += texture2D(town, uv + at * vec2(1.0, 1.6), soft * 2.0).rgb;
         }
-        return neutral(sum / 13.0);
+        return neutral(sum / float(TAPS + 1));
     }
 
     void main() {
@@ -124,6 +126,8 @@ export class Room {
         this.mesh = new Mesh(
             new PlaneGeometry(1, 1),
             new ShaderMaterial({
+                // Fewer looks at a blurrier copy on phones, where each one costs more.
+                defines: LITE ? { TAPS: 5, REACH: 0.0028 } : { TAPS: 12, REACH: 0.0019 },
                 vertexShader,
                 fragmentShader,
                 uniforms: {

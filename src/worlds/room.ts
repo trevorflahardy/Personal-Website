@@ -19,6 +19,7 @@ import {
     Vector3,
     Vector4,
 } from "three";
+import { breath } from "./warm";
 
 // The room around the table, for a camera that moves. It was photographed twice,
 // from the chair and standing up, each time with the distance of every point.
@@ -63,8 +64,8 @@ const STANDING: Shot = {
 export const TABLE = new Vector3(0, 0.4, -1.35);
 const TOP = { x: 0.85, z: 0.55, power: 5, thickness: 0.05 };
 
-/** Points across and down each picture, one more than a multiple of BLOCK. */
-const GRID = { x: 641, y: 361 };
+/** Points across and down each picture, one more than a multiple of BLOCK. Fewer on phones. */
+const GRID = window.matchMedia("(pointer: coarse)").matches ? { x: 481, y: 273 } : { x: 641, y: 361 };
 /** Squares along each side of a block. Blocks without an edge in them are drawn with few triangles. */
 const BLOCK = 4;
 /** Neighbours further apart than this ratio are different things. */
@@ -161,6 +162,8 @@ const fragmentShader = /* glsl */ `
 
 export class RoomModel {
     readonly group = new Group();
+    /** Settles once every picture is here and has been turned into a surface. */
+    readonly loaded: Promise<unknown>;
     private readonly paint: ShaderMaterial;
     /** The same, for what lies behind everything else. */
     private readonly beyond: ShaderMaterial;
@@ -195,19 +198,27 @@ export class RoomModel {
         }
 
         const loader = new TextureLoader();
-        const load = (uniform: string, file: string, done?: (texture: Texture) => void) =>
-            loader.load(`/room/${file}.webp`, (texture) => {
+        const waiting: Promise<void>[] = [];
+        const load = (uniform: string, file: string, done?: (texture: Texture) => Promise<void>) => {
+            const add = async () => {
+                const texture = await loader.loadAsync(`/room/${file}.webp`);
+                // Unpack it off the main thread, not in the frame that sends it.
+                await (texture.image as HTMLImageElement).decode().catch(() => {});
                 if (this.disposed) return texture.dispose();
                 if (!done) texture.colorSpace = SRGBColorSpace;
                 this.paint.uniforms[uniform].value = texture;
-                done?.(texture);
+                await done?.(texture);
                 this.wake();
-            });
+            };
+            waiting.push(add());
+        };
         for (const [key, shot] of [["seated", SEATED], ["standing", STANDING]] as const) {
             load(`${key}Day`, `${shot.name}day`);
             load(`${key}Night`, `${shot.name}night`);
             load(`${key}Near`, `${shot.name}nearness`, (texture) => this.unfold(shot, texture.image as HTMLImageElement));
         }
+
+        this.loaded = Promise.allSettled(waiting);
 
         // Behind everything, the floor and the far wall go on past the pictures.
         const flat = (width: number, depth: number, x: number, y: number, z: number, wall = false) => {
@@ -246,9 +257,23 @@ export class RoomModel {
         this.paint.uniforms.risen.value = value;
     }
 
+    /** The pictures, to send to the graphics card ahead of time. */
+    get pictures(): Texture[] {
+        return Object.values(this.paint.uniforms)
+            .map(({ value }) => value)
+            .filter((value) => value instanceof Texture);
+    }
+
     /** Turns a picture's distances into a surface. */
-    private unfold(shot: Shot, image: HTMLImageElement) {
+    private async unfold(shot: Shot, image: HTMLImageElement) {
         const { x: columns, y: rows } = GRID;
+        // This is a lot of counting, so it lets the page draw in between.
+        let since = performance.now();
+        const rest = async () => {
+            if (performance.now() - since < 8) return;
+            await breath();
+            since = performance.now();
+        };
         const canvas = document.createElement("canvas");
         canvas.width = image.width;
         canvas.height = image.height;
@@ -264,6 +289,7 @@ export class RoomModel {
         const distance = new Float32Array(columns * rows);
         const points = new Float32Array(columns * rows * 3);
         for (let j = 0, n = 0; j < rows; j++) {
+            await rest();
             for (let i = 0; i < columns; i++, n++) {
                 const u = i / (columns - 1);
                 const v = j / (rows - 1);
@@ -307,6 +333,7 @@ export class RoomModel {
         const gaps: number[] = [];
         const sources: number[] = [];
         for (let j = 0; j < rows - 1; j++) {
+            await rest();
             for (let i = 0; i < columns - 1; i++) {
                 const a = j * columns + i;
                 const corners = [a, a + 1, a + columns, a + columns + 1];
@@ -352,6 +379,7 @@ export class RoomModel {
             }
         }
         for (let j = 0; j < down; j++) {
+            await rest();
             for (let i = 0; i < across; i++) {
                 const corner = (j * columns + i) * BLOCK;
                 const isRough = (x: number, y: number) =>
@@ -381,6 +409,7 @@ export class RoomModel {
                 }
             }
         }
+        if (this.disposed) return;
         const surface = new BufferGeometry();
         surface.setAttribute("position", new BufferAttribute(points, 3));
         surface.setIndex(solid);
