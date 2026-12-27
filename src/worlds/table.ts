@@ -285,6 +285,7 @@ export class Table {
 
         // Seated: exactly where the picture was taken, looking level.
         eye.lerp(SEAT, seated);
+        this.room.risen = 1 - seated;
         camera.position.copy(eye);
         camera.rotation.set(-shot.pitch * (1 - seated), yaw * (1 - seated), 0, "YXZ");
         camera.updateMatrix();
