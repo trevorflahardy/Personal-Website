@@ -9,6 +9,7 @@ import { routerLinkName as kewRouterName } from './pages/kew/info';
 import { routerLinkName as rootlineRouterName } from './pages/rootline/info';
 import { routerLinkName as sliceGuardRouterName } from './pages/slice-guard/info';
 import { routerLinkName as regVizRouterName } from './pages/regviz/info';
+import { routerLinkName as bastaRouterName } from './pages/basta/info';
 import { routerLinkName as ppRouterName } from './pages/pickle-pockets/info';
 
 // `meta.bootImages`: images on the page's first screen. When a visitor lands
@@ -28,6 +29,7 @@ const routes = [
     { path: '/p/slice-guard', name: sliceGuardRouterName, component: () => import('@/pages/slice-guard/SliceGuard.vue'), meta: { fullBleed: true } },
     { path: '/p/regviz', name: regVizRouterName, component: () => import('@/pages/regviz/RegViz.vue'), meta: { fullBleed: true } },
     { path: '/p/pickle-pockets', name: ppRouterName, component: () => import('@/pages/pickle-pockets/PicklePockets.vue'), meta: { fullBleed: true } },
+    { path: '/p/basta', name: bastaRouterName, component: () => import('@/pages/basta/Basta.vue'), meta: { fullBleed: true } },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/pages/NotFound.vue') },
 ]
 
