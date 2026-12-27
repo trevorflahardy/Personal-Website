@@ -10,7 +10,7 @@ The visitor is sitting in the room. As they scroll they stand up and look down o
 ## Rules
 
 - **One canvas.** `src/worlds/table.ts` has its own scene and camera. It draws to a texture, and `src/glass/room.ts` shows that texture in place of the room picture, so the glass bends the town too. Never add a second canvas.
-- **It starts from the photo.** `PHOTO` in `src/worlds/room.ts` holds how the room picture was taken. The camera begins in exactly that spot. If the picture changes, change it there and run `empty_room.py`.
+- **It starts from the photo.** `PHOTO` in `src/worlds/room.ts` holds how the room picture was taken. The camera begins in exactly that spot. If the picture changes, change it there; the view from above reads the same files in `public/room/`.
 - **`src/worlds/state.ts` is the only bridge** between the page and the renderer. It must not import three.js.
 - **`#main-content` is the scroller.** Position is measured in stops (`table.progress`). Each stop gets `w`, its distance from its own place, and everything it does is a function of `w` or of time.
 - **Three different places**, like spots on a game map. No two stops share the same surroundings, and the camera turns on the way, so each has its own view.

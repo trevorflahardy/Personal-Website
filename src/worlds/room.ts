@@ -23,9 +23,9 @@ import {
 /** How the room picture was taken, in metres. Shared with the room renders. */
 export const PHOTO = {
     eye: 0.99,
-    /** Focal length over picture width, for an 81.5 degree view. */
-    focal: 0.5 / Math.tan((81.5 / 2) * (Math.PI / 180)),
-    horizon: 0.455,
+    /** Focal length over picture width. The film's last view is 0.58; the picture is 1.08 times wider. */
+    focal: 0.58 / 1.08,
+    horizon: 0.5 - 0.045 / 1.08,
     aspect: 16 / 9,
 };
 
@@ -75,7 +75,7 @@ export class RoomModel {
         });
         const loader = new TextureLoader();
         for (const theme of ["day", "night"] as const) {
-            loader.load(`/worlds/room-${theme}.webp`, (texture) => {
+            loader.load(`/room/${theme}.webp`, (texture) => {
                 texture.colorSpace = SRGBColorSpace;
                 this.paint.uniforms[theme].value = texture;
                 this.wake();
