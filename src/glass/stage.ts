@@ -475,6 +475,8 @@ export class GlassStage {
         };
 
         on(window, "resize", () => this.resize());
+        // Panes moved by an animation that doesn't resize them.
+        on(document, "glass-move", () => this.invalidate());
         on(this.options.canvas, "webglcontextlost", () => this.options.onFail());
         if (this.options.still) return;
 
