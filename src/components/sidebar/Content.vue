@@ -15,6 +15,7 @@ import { routerLinkName as kewRouterLink } from "@/pages/kew/info";
 import { routerLinkName as rootlineRouterLink } from "@/pages/rootline/info";
 import { routerLinkName as sliceGuardRouterLink } from "@/pages/slice-guard/info";
 import { routerLinkName as regVizRouterLink } from "@/pages/regviz/info";
+import { routerLinkName as bastaRouterLink } from "@/pages/basta/info";
 import { routerLinkName as ppRouterLink } from "@/pages/pickle-pockets/info";
 
 const isHamburgerOpen = defineModel<boolean>();
@@ -26,6 +27,7 @@ const { showGuide, dismiss } = useSidebarGuide();
 // typography-forward bar accent in the project's theme color.
 const projects: ProjectProps[] = [
     { displayName: 'Baro-RS',        routerLinkName: baroRsRouterLink,     accent: '#f59e0b' },
+    { displayName: 'Basta',          routerLinkName: bastaRouterLink,      accent: '#ff6a1c' },
     { displayName: 'kew',            routerLinkName: kewRouterLink,        accent: '#f97316' },
     { displayName: 'Rootline',       routerLinkName: rootlineRouterLink,   accent: '#4ade80' },
     { displayName: 'Slice Guard',    routerLinkName: sliceGuardRouterLink, accent: '#38bdf8' },
