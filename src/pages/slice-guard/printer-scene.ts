@@ -88,6 +88,24 @@ export async function createPrinterScene(canvas: HTMLCanvasElement, options: Opt
         if (axis === 'z') g.rotateX(Math.PI / 2);
         return add(parent, g, m, x, y, z);
     };
+    // A linear guide: a grooved steel rail with countersunk bolts along its face, which points to +y.
+    const rail = (parent: THREE.Object3D, l: number, w: number, turnTo: (g: THREE.BufferGeometry) => void, x: number, y: number, z: number) => {
+        const [a, t] = [w / 2, w * 0.8];
+        const s = new THREE.Shape();
+        s.moveTo(-a, 0);
+        for (const [px, py] of [[a, 0], [a, t * 0.3], [a * 0.72, t * 0.45], [a * 0.72, t * 0.62], [a, t * 0.76], [a, t * 0.94], [a * 0.92, t], [-a * 0.92, t], [-a, t * 0.94], [-a, t * 0.76], [-a * 0.72, t * 0.62], [-a * 0.72, t * 0.45], [-a, t * 0.3]]) s.lineTo(px, py);
+        const g = new THREE.ExtrudeGeometry(s, { depth: l, bevelEnabled: false });
+        g.translate(0, 0, -l / 2);
+        turnTo(g);
+        add(parent, g, steel, x, y, z);
+        const n = Math.round(l / 0.42);
+        for (let i = 0; i < n; i++) {
+            const b = new THREE.CylinderGeometry(w * 0.24, w * 0.24, 0.006, 14);
+            b.translate(0, t, (i + 0.5) * l / n - l / 2);
+            turnTo(b);
+            add(parent, b, rubber, x, y, z);
+        }
+    };
     // A flat panel with rounded corners, and optionally a rounded window.
     const rounded = (path: THREE.Path, w: number, h: number, r: number, cx = 0, cy = 0) => {
         const [l, b] = [cx - w / 2, cy - h / 2];
@@ -159,10 +177,10 @@ export async function createPrinterScene(canvas: HTMLCanvasElement, options: Opt
 
     // ── Inside ──────────────────────────────────────────────────────────────
     const works = new THREE.Group();
-    for (const [x, z] of [[-1.95, -1.7], [1.95, -1.7], [0, -2.2]]) rod(works, 0.055, 4.3, steel, x, 2.4, z);
+    for (const [x, z] of [[-1.95, -1.7], [1.95, -1.7], [0, -2.2]]) rail(works, 4.3, 0.13, (g) => g.rotateX(Math.PI / 2), x, 2.4, z);
     for (const x of [-2.02, 2.02]) {
         box(works, 0.16, 0.2, 4.3, dark, x, NOZZLE + 0.83, -0.2);
-        rod(works, 0.05, 4.2, steel, x * 0.96, NOZZLE + 0.7, -0.2, 'z');
+        rail(works, 4.2, 0.13, (g) => g.rotateZ(Math.sign(x) * Math.PI / 2), x * 0.96, NOZZLE + 0.83, -0.2);
     }
     for (const x of [-2.18, 2.18]) add(works, new THREE.BoxGeometry(0.03, 0.05, 3.4), lamp, x, NOZZLE + 1.05, 0).castShadow = false;
     mergeByMaterial(works);
@@ -171,16 +189,53 @@ export async function createPrinterScene(canvas: HTMLCanvasElement, options: Opt
     // The beam moves front to back, and the head moves along it.
     const beam = new THREE.Group();
     turn.add(beam);
-    box(beam, 4.02, 0.17, 0.16, dark, 0, NOZZLE + 0.72, -0.3);
-    rod(beam, 0.04, 4.0, steel, 0, NOZZLE + 0.72, -0.2, 'x');
+    box(beam, 3.86, 0.3, 0.16, std('#8d9196', 0.42, 0.7), 0, NOZZLE + 0.72, -0.42);
+    rail(beam, 3.7, 0.15, (g) => g.rotateY(Math.PI / 2).rotateX(Math.PI / 2), 0, NOZZLE + 0.72, -0.34);
+    for (const x of [-1.86, 1.86]) {
+        box(beam, 0.2, 0.24, 0.5, silver, x, NOZZLE + 0.83, -0.42, 0.02); // blocks that ride the side rails
+        box(beam, 0.21, 0.2, 0.05, rubber, x, NOZZLE + 0.83, -0.16, 0.01);
+    }
+    mergeByMaterial(beam);
     const head = new THREE.Group();
     beam.add(head);
+
+    // The head: a graphite shell with a smoky cover, so you can see the fan and heatsink behind it.
     const tool = new THREE.Group();
-    box(tool, 0.72, 0.86, 0.5, std('#33363a', 0.45, 0.2), 0, NOZZLE + 0.68, 0.03, 0.09);
-    box(tool, 0.6, 0.52, 0.06, std('#4a4e53', 0.35, 0.4), 0, NOZZLE + 0.78, 0.3, 0.05);
-    box(tool, 0.4, 0.16, 0.36, dark, 0, NOZZLE + 0.2, 0, 0.03);
-    add(tool, new THREE.CylinderGeometry(0.09, 0.022, 0.11, 20), std('#a8834a', 0.3, 0.9), 0, NOZZLE + 0.07, 0);
-    head.add(...tool.children);
+    const graphite = std('#2b2d31', 0.42, 0.25);
+    const trim = std('#4b4e53', 0.36, 0.45);
+    const Y = NOZZLE + 0.74;
+    box(tool, 0.5, 0.26, 0.1, silver, 0, NOZZLE + 0.72, -0.23, 0.02); // carriage on the rail
+    box(tool, 0.8, 1.0, 0.3, graphite, 0, Y, -0.03, 0.07);
+    add(tool, panel(0.8, 1.0, 0.11, 0.16, [0.66, 0.84, 0.07, 0, 0.02]), graphite, 0, Y, 0.18);
+    add(tool, panel(0.7, 0.88, 0.085, 0.014, [0.645, 0.825, 0.06, 0, 0]), trim, 0, Y + 0.02, 0.262);
+    for (const x of [-1, 1]) box(tool, 0.03, 0.56, 0.13, trim, x * 0.405, Y + 0.08, 0.03, 0.012); // side covers
+    box(tool, 0.05, 0.15, 0.17, trim, 0.44, Y - 0.27, 0.05, 0.02); // cutter lever
+    // Behind the cover
+    add(tool, new THREE.TorusGeometry(0.215, 0.022, 10, 48), trim, 0, Y + 0.17, 0.17);
+    add(tool, new THREE.CylinderGeometry(0.075, 0.075, 0.05, 28).rotateX(Math.PI / 2), trim, 0, Y + 0.17, 0.165);
+    for (let i = 0; i < 9; i++) {
+        const blade = add(tool, new THREE.BoxGeometry(0.075, 0.125, 0.008), rubber, 0, 0, 0);
+        const a = (i / 9) * Math.PI * 2;
+        blade.position.set(Math.sin(a) * 0.137, Y + 0.17 + Math.cos(a) * 0.137, 0.15);
+        blade.rotation.set(0, 0.6, -a, 'ZYX');
+    }
+    for (const x of [-0.27, 0.27]) for (const y of [-0.05, 0.38]) add(tool, new THREE.CylinderGeometry(0.018, 0.018, 0.02, 14).rotateX(Math.PI / 2), steel, x, Y + y, 0.13);
+    for (let i = 0; i < 7; i++) box(tool, 0.3, 0.014, 0.1, steel, 0, Y - 0.13 - i * 0.032, 0.15, 0.004); // heatsink
+    box(tool, 0.09, 0.24, 0.06, steel, 0, Y - 0.23, 0.13, 0.01);
+    box(tool, 0.13, 0.17, 0.02, std('#3d6b57', 0.6), -0.235, Y - 0.24, 0.13, 0.006); // small board
+    // Chin: part-cooling duct, camera and light
+    const chin = add(tool, new THREE.CylinderGeometry(0.36, 0.23, 0.17, 4, 1).rotateY(Math.PI / 4), graphite, 0, NOZZLE + 0.21, 0.04);
+    chin.scale.set(1.25, 1, 0.82);
+    box(tool, 0.2, 0.1, 0.18, rubber, 0, NOZZLE + 0.145, 0.03, 0.03);
+    add(tool, new THREE.CylinderGeometry(0.032, 0.032, 0.02, 20).rotateX(Math.PI / 2), gloss, -0.25, NOZZLE + 0.275, 0.262);
+    add(tool, new THREE.BoxGeometry(0.17, 0.018, 0.012), lamp, 0.13, NOZZLE + 0.275, 0.262).castShadow = false;
+    add(tool, new THREE.CylinderGeometry(0.062, 0.02, 0.1, 20), std('#8f8a80', 0.3, 0.9), 0, NOZZLE + 0.055, 0.03);
+    add(tool, new THREE.CylinderGeometry(0.05, 0.06, 0.09, 20), rubber, 0, Y + 0.54, -0.02); // tube coupler
+    mergeByMaterial(tool);
+    head.add(tool);
+    const cover = add(head, panel(0.65, 0.83, 0.065, 0.02), std('#15171a', 0.08, 0, { transparent: true, opacity: 0.42, depthWrite: false }), 0, Y + 0.02, 0.255);
+    cover.castShadow = false;
+    cover.renderOrder = 1;
     // Filament tube from the head to the back of the machine
     const tube = new THREE.Mesh(new THREE.BufferGeometry(), std('#dfe3e6', 0.35, 0, { transparent: true, opacity: 0.6 }));
     turn.add(tube);
@@ -188,7 +243,7 @@ export async function createPrinterScene(canvas: HTMLCanvasElement, options: Opt
     const drawTube = () => {
         const x = head.position.x;
         const z = beam.position.z;
-        tubePath.v0.set(x, NOZZLE + 1.08, z);
+        tubePath.v0.set(x, NOZZLE + 1.3, z - 0.02);
         tubePath.v1.set(x, NOZZLE + 1.95, z);
         tubePath.v2.set(0.6, NOZZLE + 2.0, -1.9);
         tube.geometry.dispose();
