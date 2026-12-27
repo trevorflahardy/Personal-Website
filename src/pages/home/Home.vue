@@ -243,15 +243,21 @@ html:not(.dark) .still-night {
 }
 
 .stop {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    min-height: 2rem;
     padding: 0.4rem 0.5rem;
     cursor: pointer;
     color: rgb(255 255 255 / 0.75);
 }
 
+/* The names take no clicks, because they can lie over other buttons. */
 .stop-name {
+    position: absolute;
+    right: 100%;
+    white-space: nowrap;
+    pointer-events: none;
     font-size: 0.8125rem;
     opacity: 0;
     transform: translateX(4px);
@@ -320,6 +326,10 @@ html:not(.dark) .still-night {
 
     .stops {
         right: 0.1rem;
+    }
+
+    .stop {
+        min-height: 0;
     }
 
     .stop-name {

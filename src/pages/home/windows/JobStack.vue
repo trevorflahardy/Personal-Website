@@ -112,7 +112,8 @@ onBeforeUnmount(() => {
     column-gap: 3rem;
     align-content: center;
     justify-content: center;
-    padding: 0 calc(var(--bleed) + 3.5rem) 0 calc(var(--bleed) + 1rem);
+    /* Clear of the stop menu and its names. */
+    padding: 0 calc(var(--bleed) + 6rem) 0.75rem calc(var(--bleed) + 1rem);
     color: #fff;
 }
 
@@ -302,7 +303,7 @@ h3 {
         --pad: 1.6rem;
         --grow: 1.5;
         grid-template: auto minmax(0, 29rem) auto auto / minmax(0, 1fr);
-        padding: 0 var(--bleed);
+        padding: 0 var(--bleed) 0.75rem;
     }
 
     h2 {
@@ -350,8 +351,8 @@ h3 {
 
     .dates button {
         min-height: 2.75rem;
-        padding: 0 0.35rem;
-        font-size: 0.875rem;
+        padding: 0 0.3rem;
+        font-size: 0.8125rem;
         transform-origin: 50% 50%;
     }
 
