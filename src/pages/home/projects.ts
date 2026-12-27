@@ -29,7 +29,7 @@ export const projects: Project[] = [
     { name: "Basta", to: basta, slug: "basta", blurb: "An iPhone app that saves the recipe and skips the life story" },
     { name: "Slice Guard", to: sliceGuard, slug: "slice-guard", blurb: "Runs a 3D-printing lab’s requests" },
     { name: "Kew", to: kew, slug: "kew", blurb: "Local AI agents in one Rust binary" },
-    { name: "RegViz", to: regViz, slug: "regviz", blurb: "Shows what a regex really does" },
+    { name: "RegViz", to: regViz, slug: "regviz", blurb: "Shows how a form knows that’s not an email" },
     { name: "Study Hub", to: studyHub, slug: "cnt-study-hub", blurb: "Ask your notes questions, all in the browser" },
     { name: "Docuflow", to: docuflow, slug: "docuflow", blurb: "Docs in Markdown with live React components" },
     { name: "Chai", to: chai, slug: "chai", blurb: "A Discord bot that draws your Fortnite locker" },

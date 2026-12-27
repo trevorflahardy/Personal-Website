@@ -5,7 +5,7 @@ import { glassMode } from "@/glass/registry";
 import { table } from "@/worlds/state";
 import { projects } from "../projects";
 import { useWindowPicture } from "./picture";
-import { comingBackTo, flight, land, openProject } from "./portal";
+import { cameBack, comingBackTo, flight, land, openProject } from "./portal";
 import { keepDrawing } from "./state";
 
 const router = useRouter();
@@ -175,7 +175,9 @@ onMounted(() => {
     observer.observe(panes.value![0]);
     window.addEventListener("keydown", onKey);
     stopDrawing = keepDrawing(() => table.wake(), 900);
-    if (returning >= 0) requestAnimationFrame(() => land(() => frameOf(returning)));
+    // With reduced motion nothing flies, so the return is over already.
+    if (returning >= 0 && !flight.value) cameBack();
+    else if (returning >= 0) requestAnimationFrame(() => land(() => frameOf(returning)));
 });
 onBeforeUnmount(() => {
     cancelAnimationFrame(frame);
