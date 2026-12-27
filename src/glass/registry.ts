@@ -14,6 +14,9 @@ export interface GlassPaneOptions {
 
 export type GlassMode = "css" | "webgl";
 
+/** How far the lights in the room are turned down, from 0 to 1, so windows stand out. */
+export const roomLight = { dim: 0 };
+
 /** Which renderer is painting the glass right now. */
 export const glassMode = shallowRef<GlassMode>("css");
 

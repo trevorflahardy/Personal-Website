@@ -18,7 +18,8 @@ jobs:
   capture:
     name: Capture (${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The slowest machine needs about 15 minutes. This leaves room for a slow day.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:

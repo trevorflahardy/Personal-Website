@@ -11,7 +11,7 @@ import {
     type WebGLRenderTarget,
 } from "three";
 import { GlassPane, type GlassLook } from "./pane";
-import { connectPanes, type GlassPaneOptions } from "./registry";
+import { connectPanes, roomLight, type GlassPaneOptions } from "./registry";
 import { Room, type Theme } from "./room";
 import { connectTable, table } from "@/worlds/state";
 import type { Table } from "@/worlds/table";
@@ -21,6 +21,8 @@ import type { Table } from "@/worlds/table";
 // one CSS pixel, which is what lets a mesh sit exactly under a DOM element.
 
 const CAMERA_DISTANCE = 1400;
+/** Distance between panes in a stack. */
+const STACK_GAP = 14;
 const ROOM_DEPTH = 420;
 /** Radius of the frosting, in CSS px. */
 const FROST_BLUR = 34;
@@ -272,6 +274,10 @@ export class GlassStage {
             pointer.press > 0.004 ||
             this.sweep < 1;
 
+        const dimmer = this.room.mesh.material.uniforms.dim;
+        dimmer.value = options.still ? roomLight.dim : dimmer.value + (roomLight.dim - dimmer.value) * ease(4);
+        if (Math.abs(roomLight.dim - dimmer.value) > 0.002) moving = true;
+
         this.light();
         for (const pane of this.panes.values()) {
             if (this.placePane(pane, now, ease(8))) moving = true;
@@ -362,7 +368,12 @@ export class GlassStage {
 
         const cx = rect.left + rect.width / 2 - width / 2;
         const cy = height / 2 - rect.top - rect.height / 2;
-        pane.group.position.set(cx, cy, (born - 1) * 90);
+        // Stacked panes say how many places back they are, so the front one hides
+        // the rest. Growing by the same amount keeps each one over its element.
+        const back = Number(pane.element.dataset.glassBack ?? 0) * STACK_GAP;
+        const k = 1 + back / CAMERA_DISTANCE;
+        pane.group.position.set(cx * k, cy * k, (born - 1) * 90 - back);
+        pane.group.scale.setScalar(k);
 
         // Lean toward the pointer, further the closer it is to the pane.
         let tx = 0;

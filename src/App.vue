@@ -11,6 +11,7 @@ import { useGlassGlow } from './composables/useGlassGlow';
 import { isBooted } from './boot/boot';
 import { film } from './intro/film';
 import IntroFilm from './intro/IntroFilm.vue';
+import WindowPortal from './pages/home/windows/WindowPortal.vue';
 
 // Pointer-tracking specular light across every glass surface (site-wide).
 useGlassGlow();
@@ -40,6 +41,9 @@ const isFullBleed = computed(() => Boolean(route.meta?.fullBleed));
 			<Footer v-if="!isFullBleed" />
 		</div>
 	</main>
+
+	<!-- Project windows grow out of the home page here, above whichever page is showing. -->
+	<WindowPortal v-if="isBooted" />
 
 	<!-- The page is already running underneath, so the film can hand over to it. -->
 	<IntroFilm v-if="isBooted && film" :video="film" />

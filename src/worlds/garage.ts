@@ -98,7 +98,7 @@ export class Garage extends World {
         const inside = ramp(this.test, 0.1, 1.9) * (1 - ramp(this.test, 3.6, TEST_RUN));
         const trying = this.test > 1.9 && this.test < 3.3;
         const out = ramp(w, -0.16, -0.02) * (1 - ramp(w, 0.1, 0.2)) * (1 - inside);
-        this.hood.rotation.z = ramp(w, -0.22, -0.13) * 1.05;
+        this.hood.rotation.z = ramp(w, -0.22, -0.13) * 1.42;
 
         if (presses !== this.seen) {
             this.seen = presses;
