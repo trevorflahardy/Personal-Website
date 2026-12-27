@@ -20,6 +20,8 @@ const place = (i: number) => {
         zIndex: 10 - d,
     };
 };
+/** A job on its way out gives up its glass to the next one, so the two panes never cut through each other. */
+const depth = (i: number) => (i < chosen.value ? BEHIND + 2 : i - chosen.value);
 const hidden = (i: number) => i < chosen.value || i > chosen.value + BEHIND;
 
 let stopDrawing = () => {};
@@ -73,7 +75,7 @@ onBeforeUnmount(() => {
         <h2 id="worked">Where I’ve worked</h2>
         <div class="stack" @pointerdown="onDown" @pointerup="onUp">
             <article v-for="(job, i) in jobs" :key="job.company" v-glass-pane="{ radius: 34 }" class="job" :class="{ 'job--front': i === chosen, 'glass-thick': glassMode === 'css' }"
-                :style="place(i)" :data-glass-off="hidden(i) ? '' : undefined" :data-glass-back="Math.max(0, i - chosen)" :inert="i !== chosen">
+                :style="place(i)" :data-glass-off="hidden(i) ? '' : undefined" :data-glass-back="depth(i)" :inert="i !== chosen">
                 <h3>{{ job.company }}</h3>
                 <div class="rest">
                     <p class="role">{{ job.role }}</p>
