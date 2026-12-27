@@ -122,7 +122,7 @@ const demo = compile('(a|b)*abb');
         <section class="how">
             <div class="rules">
                 <h2>One letter, one ride</h2>
-                <p>Start at the first stop and read your text a letter at a time. Each letter is a line you can take. If you finish on a stop with a black center, the text matches.</p>
+                <p>Start at the first stop and read your text a letter at a time. Each letter is a line you can take. If you finish on a stop with a filled center, the text matches.</p>
             </div>
             <h2>How a pattern becomes a map</h2>
             <p>This one finds anything made of a’s and b’s that ends in “abb”. You’d write it <code>(a|b)*abb</code>. RegViz gets to the map in three steps.</p>

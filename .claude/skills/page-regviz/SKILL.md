@@ -7,7 +7,7 @@ description: Design thesis and rules for the RegViz page, a transit map drawn fr
 
 ## Thesis
 
-A state machine is a map, so the page is a transit map. States are stops, each letter is a line, and the text is a train. If it ends on a stop with a black center, the text matches.
+A state machine is a map, so the page is a transit map. States are stops, each letter is a line, and the text is a train. If it ends on a stop with a filled center, the text matches.
 
 ## Structure
 
