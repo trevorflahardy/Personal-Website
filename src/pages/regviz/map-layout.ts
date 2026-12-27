@@ -1,19 +1,18 @@
 import type { Machine } from './regex-engine';
 
-// Draws a machine the way a transit map is drawn: stations in columns, and
-// track that only runs straight or at 45 degrees.
+// Lays a machine out left to right: states in columns, and arrows that go
+// straight across or step around whatever is in the way.
 
 export interface Point { x: number; y: number }
-export interface Track { points: Point[]; d: string; label: Point; color: number }
-export interface TransitMap { stations: Point[]; tracks: Track[]; box: { x: number; y: number; w: number; h: number } }
+export interface Track { points: Point[]; d: string; label: Point }
+export interface Layout { states: Point[]; tracks: Track[]; box: { x: number; y: number; w: number; h: number } }
 
-const GAP = 1.9;
 const ROW = 1.7;
-const CORNER = 0.32;
+const CORNER = 0.6;
 
 const gap = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
 
-// Fewest rides from the start. The first draft uses the longest way in
+// Fewest steps from the start. The first draft uses the longest way in
 // instead, so its branches line up.
 function columns(m: Machine): number[] {
     const out = m.states.map((_, s) => [...new Set(m.edges.filter((e) => e.from === s && e.to !== s).map((e) => e.to))]);
@@ -71,12 +70,12 @@ function sample(points: Point[], n: number): Point[] {
     });
 }
 
-export function layoutMap(m: Machine, upright = false): TransitMap {
+export function layoutMachine(m: Machine, upright = false, column = 1.9): Layout {
     const rank = columns(m);
     const cols: number[][] = [];
     m.states.forEach((_, s) => (cols[rank[s]] ??= []).push(s));
 
-    // Stations in a column sit near the ones they connect to.
+    // States in a column sit near the ones they connect to.
     const slot = m.states.map(() => 0);
     const place = () => cols.forEach((col) => col.forEach((s, i) => { slot[s] = i - (col.length - 1) / 2; }));
     place();
@@ -90,11 +89,11 @@ export function layoutMap(m: Machine, upright = false): TransitMap {
         });
         place();
     }
-    const stations = m.states.map((_, s): Point => ({ x: rank[s] * GAP, y: slot[s] * ROW }));
+    const states = m.states.map((_, s): Point => ({ x: rank[s] * column, y: slot[s] * ROW }));
 
     const options = (from: number, to: number): Point[][] => {
-        const p = stations[from];
-        const q = stations[to];
+        const p = states[from];
+        const q = states[to];
         if (from === to) {
             return [-1, 1].map((v) => [p, { x: p.x + 0.45, y: p.y + v * 0.45 }, { x: p.x + 0.45, y: p.y + v * 1.05 }, { x: p.x - 0.45, y: p.y + v * 1.05 }, { x: p.x - 0.45, y: p.y + v * 0.45 }, p]);
         }
@@ -118,20 +117,19 @@ export function layoutMap(m: Machine, upright = false): TransitMap {
         });
     };
 
-    const labels = [...new Set(m.edges.filter((e) => e.set).map((e) => e.label))];
     const tracks: Track[] = new Array(m.edges.length);
     const laid: { pts: Point[]; label: Point }[] = [];
     m.edges
-        .map((e, k) => ({ e, k, size: e.from === e.to ? 1.5 : gap(stations[e.from], stations[e.to]) }))
+        .map((e, k) => ({ e, k, size: e.from === e.to ? 1.5 : gap(states[e.from], states[e.to]) }))
         .sort((x, y) => x.size - y.size)
         .forEach(({ e, k }) => {
             let best = Infinity;
-            let choice = { points: [] as Point[], pts: [] as Point[], label: stations[e.from] };
+            let choice = { points: [] as Point[], pts: [] as Point[], label: states[e.from] };
             for (const points of options(e.from, e.to)) {
                 const pts = sample(points, 24);
                 const label = pts[12];
                 let cost = points.slice(1).reduce((sum, p, i) => sum + gap(points[i], p), 0) + points.length * 0.15;
-                stations.forEach((n, s) => {
+                states.forEach((n, s) => {
                     if (s !== e.from && s !== e.to && pts.some((p) => gap(p, n) < 0.5)) cost += 12;
                 });
                 for (const other of laid) {
@@ -145,14 +143,14 @@ export function layoutMap(m: Machine, upright = false): TransitMap {
                 if (cost < best) { best = cost; choice = { points, pts, label }; }
             }
             laid.push(choice);
-            tracks[k] = { points: choice.points, d: '', label: choice.label, color: labels.indexOf(e.label) };
+            tracks[k] = { points: choice.points, d: '', label: choice.label };
         });
 
     const turn = (p: Point): Point => (upright ? { x: -p.y, y: p.x } : p);
     tracks.forEach((t) => { t.points = t.points.map(turn); t.label = turn(t.label); t.d = rounded(t.points); });
-    const placed = stations.map(turn);
+    const placed = states.map(turn);
     const all = [...placed, ...tracks.flatMap((t) => t.points)];
     const x = Math.min(...all.map((p) => p.x)) - 0.7;
     const y = Math.min(...all.map((p) => p.y)) - 0.7;
-    return { stations: placed, tracks, box: { x, y, w: Math.max(...all.map((p) => p.x)) + 0.7 - x, h: Math.max(...all.map((p) => p.y)) + 0.7 - y } };
+    return { states: placed, tracks, box: { x, y, w: Math.max(...all.map((p) => p.x)) + 0.7 - x, h: Math.max(...all.map((p) => p.y)) + 0.7 - y } };
 }
