@@ -28,6 +28,7 @@ export function useStops() {
     let stopSwipes = () => {};
     /** The stop the page is on its way to, so that quick swipes add up. */
     let heading: number | null = null;
+    let rest = 0;
 
     const stride = () => (scroller?.clientHeight ?? 1) * STRIDE;
 
@@ -47,6 +48,15 @@ export function useStops() {
         // It turns back into the big window a little early, to be ready on arrival.
         atTable.value = p > 0.2 && p < 3.6;
         table.wake();
+        window.clearTimeout(rest);
+        rest = window.setTimeout(settle, 200);
+    };
+
+    /** On touch screens the page never stays between two stops. */
+    const settle = () => {
+        if (heading !== null || !window.matchMedia("(pointer: coarse)").matches) return;
+        const nearest = Math.round(table.progress);
+        if (Math.abs(table.progress - nearest) > 0.004) go(nearest, 0.6);
     };
 
     const go = (index: number, duration = 1.6) => {
@@ -104,6 +114,7 @@ export function useStops() {
         observer?.disconnect();
         scroller?.removeEventListener("scroll", read);
         stopSwipes();
+        window.clearTimeout(rest);
         snap?.destroy();
         lenis?.destroy();
         closeTable();

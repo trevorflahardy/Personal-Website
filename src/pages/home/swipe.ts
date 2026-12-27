@@ -46,11 +46,16 @@ export function onSwipe(surface: HTMLElement, step: (direction: 1 | -1) => void)
         start = null;
     };
 
+    // A busy phone does not wait for `move` before it scrolls by itself, so tell
+    // it beforehand. Panels inside are scrollers of their own and still move.
+    const before = surface.style.touchAction;
+    surface.style.touchAction = "pinch-zoom";
     surface.addEventListener("touchstart", down, { passive: true });
     surface.addEventListener("touchmove", move, { passive: false });
     surface.addEventListener("touchend", up, { passive: true });
     surface.addEventListener("touchcancel", up, { passive: true });
     return () => {
+        surface.style.touchAction = before;
         surface.removeEventListener("touchstart", down);
         surface.removeEventListener("touchmove", move);
         surface.removeEventListener("touchend", up);
