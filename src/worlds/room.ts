@@ -267,12 +267,16 @@ export class RoomModel {
     /** Turns a picture's distances into a surface. */
     private async unfold(shot: Shot, image: HTMLImageElement) {
         const { x: columns, y: rows } = GRID;
-        // This is a lot of counting, so it lets the page draw in between.
+        // This is a lot of counting, so it lets the page draw in between. Where
+        // frames are slow it does more at a time, or it would take forever.
         let since = performance.now();
+        let turn = 8;
         const rest = async () => {
-            if (performance.now() - since < 8) return;
+            const now = performance.now();
+            if (now - since < turn) return;
             await breath();
             since = performance.now();
+            turn = Math.max(8, (since - now) / 2);
         };
         const canvas = document.createElement("canvas");
         canvas.width = image.width;
