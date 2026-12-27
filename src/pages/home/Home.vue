@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import { glassMode, roomLight } from "@/glass/registry";
 import { atTable, onLabel, table } from "@/worlds/state";
 import { stops, worldCopy } from "./stops";
@@ -9,6 +9,7 @@ import WorldPanel from "./WorldPanel.vue";
 import JobStack from "./windows/JobStack.vue";
 import ProjectRing from "./windows/ProjectRing.vue";
 import { comingBackTo } from "./windows/portal";
+import { onSlide, onTour } from "./windows/slide";
 import { surrounded } from "./windows/state";
 
 const startAt = comingBackTo() < 0 ? 0 : stops.findIndex((item) => item.id === "projects");
@@ -29,6 +30,22 @@ onBeforeUnmount(() => {
     surrounded.value = false;
     roomLight.dim = 0;
 });
+
+// The first window goes off to the right, away from the sidebar. The small ones
+// beside the worlds come and go on the left, where they hang.
+const pane = useTemplateRef<HTMLElement>("pane");
+let stopSliding = () => {};
+onMounted(() => {
+    stopSliding = onSlide((out, at) => {
+        const style = pane.value!.style;
+        const way = at === 0 ? `${out} * (100vw - var(--window-x, 0px))` : `${-out} * (100% + var(--shell-x) + 2rem)`;
+        style.transform = out > 0 ? `translateX(calc(${way}))` : "";
+        style.willChange = out > 0 && out < 1 ? "transform" : "";
+        style.visibility = out === 1 ? "hidden" : "";
+        table.wake();
+    });
+});
+onBeforeUnmount(() => stopSliding());
 
 const copy = computed(() => (stop.value.world ? worldCopy[stop.value.world] : null));
 
@@ -90,12 +107,11 @@ const onUp = () => {
             <div ref="surface" class="surface" :class="{ 'surface--live': copy, 'surface--label': onLabel, 'surface--held': dragging }"
                 @click="onClick" @pointerdown="onDown" @pointerup="onUp" @pointercancel="onUp" />
 
-            <!-- One window for the whole page. It moves aside for the table. -->
-            <section v-glass-pane class="window" :data-glass-off="turning || surrounded ? '' : undefined" :inert="surrounded" :class="{ 'window--aside': atTable, 'window--away': turning || surrounded, 'glass-thick': glassMode === 'css' }">
-                <Transition name="swap" mode="out-in">
-                    <HelloPanel v-if="stop.id === 'hello'" @start="go(1)" />
-                    <WorldPanel v-else-if="copy" :key="stop.id" :copy="copy" />
-                </Transition>
+            <!-- One window for the whole page. Its words change while it is off the screen. -->
+            <section ref="pane" v-glass-pane class="window" :data-glass-off="turning ? '' : undefined" :inert="surrounded"
+                :class="{ 'window--aside': stop.id !== 'hello', 'glass-thick': glassMode === 'css' }">
+                <HelloPanel v-if="stop.id === 'hello'" @start="go(1)" />
+                <WorldPanel v-else-if="copy" :key="stop.id" :copy="copy" />
             </section>
 
             <!-- WebGL rooms turn down their own lights. -->
@@ -109,7 +125,7 @@ const onUp = () => {
                 </Transition>
             </div>
 
-            <nav class="stops" :class="{ 'stops--table': atTable || surrounded }" aria-label="Sections">
+            <nav class="stops" :class="{ 'stops--table': onTour }" aria-label="Sections">
                 <button v-for="(item, i) in stops" :key="item.id" type="button" class="stop"
                     :aria-current="i === current ? 'step' : undefined" @click="go(i)">
                     <span class="stop-name">{{ item.name }}</span>
@@ -176,20 +192,6 @@ html:not(.dark) .still-night {
     overflow: hidden;
     /* Its panels lay out by its width, not the browser's. */
     container-type: size;
-    transition: opacity 260ms ease;
-}
-
-/* Clears the way while the camera flies. */
-.window--away {
-    opacity: 0;
-    pointer-events: none;
-    /* It changes size once it has faded, because doing that slowly costs a layout every frame. */
-    transition:
-        opacity 260ms ease,
-        left 0s 260ms,
-        top 0s 260ms,
-        width 0s 260ms,
-        height 0s 260ms;
 }
 
 /* The whole room, for windows that hang around the visitor. */
@@ -246,6 +248,7 @@ html:not(.dark) .still-night {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
+    transition: right 700ms cubic-bezier(0.32, 0.72, 0, 1), top 700ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @media (min-width: 1024px) {
@@ -351,7 +354,7 @@ html:not(.dark) .still-night {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .window,
+    .stops,
     .swap-enter-active,
     .swap-leave-active,
     .arrive-enter-active,

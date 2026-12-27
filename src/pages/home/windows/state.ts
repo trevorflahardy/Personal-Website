@@ -1,6 +1,6 @@
 import { shallowRef } from "vue";
 
-/** True while windows hang all around the visitor, so the sidebar makes room. */
+/** True while windows hang all around the visitor, so the room gets darker. */
 export const surrounded = shallowRef(false);
 
 /** Keeps drawing the glass while CSS moves its panes. Returns a way to stop. */

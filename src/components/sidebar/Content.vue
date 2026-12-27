@@ -3,7 +3,7 @@ import { useRoute } from "vue-router";
 
 import Project, { ProjectProps } from "./Project.vue";
 import SidebarGuide from "./SidebarGuide.vue";
-import { atTable } from "@/worlds/state";
+import { onTour } from "@/pages/home/windows/slide";
 import { film } from "@/intro/film";
 import { useSidebarGuide } from "@/composables/useSidebarGuide";
 import { routerLinkName as chaiRouterLink, icon as chaiIcon } from "@/pages/chai/info";
@@ -90,7 +90,7 @@ function handleProjectClick() {
     </div>
 
     <!-- First-visit navigation guide — teleports to body -->
-    <SidebarGuide v-if="!atTable && !film" />
+    <SidebarGuide v-if="!onTour && !film" />
 </template>
 
 <style scoped>
