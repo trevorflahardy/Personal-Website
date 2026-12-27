@@ -8,6 +8,7 @@ import {
     PlaneGeometry,
     TorusGeometry,
     Vector3,
+    type Camera,
     type Object3D,
 } from "three";
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
@@ -51,6 +52,7 @@ export function words(font: Font, text: string, size: number, material: MeshStan
     // Centring moves the box too, so keep where it was.
     const { min, max } = geometry.boundingBox!.clone();
     geometry.center();
+    geometry.computeBoundingBox();
     const mesh = new Mesh(geometry, material);
     mesh.castShadow = true;
 
@@ -114,6 +116,8 @@ export class Callout {
     private readonly glow: { material: MeshStandardMaterial; base: number }[] = [];
     /** 0 to 1. Rises when the part it names is lit. */
     lit = 0;
+    /** 1 when it was just pressed, and fading. */
+    tapped = 0;
 
     constructor(
         readonly spec: CalloutSpec,
@@ -156,7 +160,7 @@ export class Callout {
         start.set(x, y + Math.sin(time * 1.1 + x) * 0.025, z);
         this.label.position.copy(start);
         this.label.rotation.set(-pitch * 0.75, yaw, 0, "YXZ");
-        this.label.scale.setScalar(shown * (1 + this.lit * 0.08));
+        this.label.scale.setScalar(shown * (1 + this.lit * 0.08 - Math.sin(this.tapped * Math.PI) * 0.12));
 
         this.part.updateWorldMatrix(true, false);
         end.copy(this.offset);
@@ -164,7 +168,7 @@ export class Callout {
         world.worldToLocal(end);
         this.ring.position.copy(end);
         this.ring.rotation.set(-pitch * 0.75, yaw, 0, "YXZ");
-        this.ring.scale.setScalar(shown * (1 + this.lit * 0.25));
+        this.ring.scale.setScalar(shown * (1 + this.lit * 0.25 + Math.sin(this.tapped * Math.PI) * 0.7));
 
         start.y -= 0.36;
         const length = start.distanceTo(end) * shown;
@@ -172,6 +176,22 @@ export class Callout {
         this.line.quaternion.setFromUnitVectors(UP, end);
         this.line.position.copy(start).addScaledVector(end, length / 2);
         this.line.scale.set(1, Math.max(length, 0.001), 1);
+    }
+
+    /** How many pixels a point on the screen is from the words. */
+    distance(camera: Camera, x: number, y: number, width: number, height: number) {
+        if (!this.group.visible) return Infinity;
+        const { min, max } = this.label.geometry.boundingBox!;
+        let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
+        for (const cx of [min.x, max.x]) {
+            for (const cy of [min.y, max.y]) {
+                end.set(cx, cy, max.z).applyMatrix4(this.label.matrixWorld).project(camera);
+                const [px, py] = [((end.x + 1) / 2) * width, ((1 - end.y) / 2) * height];
+                [left, right] = [Math.min(left, px), Math.max(right, px)];
+                [top, bottom] = [Math.min(top, py), Math.max(bottom, py)];
+            }
+        }
+        return Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom));
     }
 
     dispose() {

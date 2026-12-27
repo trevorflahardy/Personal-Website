@@ -14,6 +14,8 @@ export type Index = 0 | 1;
 
 export interface Stroke {
     kind: Kind;
+    /** When the player saw it coming. */
+    known: number;
     /** When paddle and ball meet. */
     at: number;
     /** Where they meet. */
@@ -86,6 +88,8 @@ export class Match {
     private queue: { at: number; run: () => void }[] = [];
     private shots = 0;
     private smashAsked = false;
+    /** Soft shots still to come, after someone asked for them. */
+    private soft = 0;
     private slowUntil = -1;
     private leaving = -1;
 
@@ -96,6 +100,12 @@ export class Match {
     /** Trev smashes the next ball they reach. */
     smash() {
         this.smashAsked = true;
+    }
+
+    /** Both players play it soft for a while, from the lines at the net. */
+    kitchen() {
+        this.soft = 8;
+        this.say("Dink rally");
     }
 
     step(dt: number) {
@@ -138,15 +148,20 @@ export class Match {
         };
     }
 
-    /** Sets off at the speed they already had, and comes to rest at the end. */
+    /** Where a player is at any moment, if nothing changes their mind. */
+    spot({ walk: { from, to, pull, start, time } }: Player, when: number) {
+        const t = clamp01((when - start) / time);
+        // Sets off at the speed they already had, and comes to rest at the end.
+        const along = (axis: "x" | "z") =>
+            from[axis] * (1 + 2 * t) * (1 - t) ** 2 + pull[axis] * time * t * (1 - t) ** 2 + to[axis] * t * t * (3 - 2 * t);
+        return { x: along("x"), z: along("z") };
+    }
+
     private move(player: Player, dt: number) {
-        const { from, to, pull, start, time } = player.walk;
-        const t = clamp01((this.now - start) / time);
+        const next = this.spot(player, this.now);
         for (const axis of ["x", "z"] as const) {
-            const next =
-                from[axis] * (1 + 2 * t) * (1 - t) ** 2 + pull[axis] * time * t * (1 - t) ** 2 + to[axis] * t * t * (3 - 2 * t);
-            if (dt > 0) player.velocity[axis] = (next - player.at[axis]) / dt;
-            player.at[axis] = next;
+            if (dt > 0) player.velocity[axis] = (next[axis] - player.at[axis]) / dt;
+            player.at[axis] = next[axis];
         }
         if (player.stroke && this.now > player.stroke.at + 0.75) player.stroke = null;
     }
@@ -222,9 +237,9 @@ export class Match {
                 this.say(this.score[0] === GOAL - 1 || this.score[1] === GOAL - 1 ? "Match point" : server ? "Their serve" : "My serve");
             });
             const hit = start + 3.5;
-            this.when(hit - 0.7, () => {
+            this.when(hit - 0.95, () => {
                 const ball = this.reach(hitter, -FOREHAND * 0.75, 0.72);
-                hitter.stroke = { kind: "serve", at: hit, ball, backhand: false };
+                hitter.stroke = { kind: "serve", known: this.now, at: hit, ball, backhand: false };
             });
             this.when(hit, () => this.hit(server, "serve"));
         });
@@ -238,6 +253,7 @@ export class Match {
     private choose(hitter: Index, from: Vector3): Kind {
         if (this.shots === 0) return "serve";
         if (hitter === 0 && this.smashAsked) return "smash";
+        if (this.soft > 0) return "dink";
         if (from.y > 1.4) return "smash";
         const { drive, dink } = RIVALS[this.rival];
         const roll = this.random();
@@ -255,6 +271,8 @@ export class Match {
             this.say("Smash!");
         }
         this.shots++;
+        const gentle = this.soft > 0 && kind === "dink";
+        if (gentle) this.soft--;
 
         // Where it lands: away from the other player more often than not.
         const to = new Vector3(0, RADIUS, 0);
@@ -267,7 +285,7 @@ export class Match {
 
         // Long rallies and hard shots go wrong more often.
         const risk = kind === "serve" ? 0.03 : (0.035 + this.shots * 0.012) * (kind === "dink" ? 0.8 : 1.3) * (hitter ? 1.15 : 0.85);
-        const slip = asked ? 1 : this.random();
+        const slip = asked || gentle ? 1 : this.random();
         const fault = slip < risk ? (this.random() < 0.5 ? "net" : "out") : null;
         if (fault === "out") {
             if (kind !== "dink" && this.random() < 0.6) to.x = them.side * (COURT.x + this.between(0.15, 0.4));
@@ -316,8 +334,8 @@ export class Match {
 
         if (this.shots > 2) {
             // Out of the air: a high one overhead, or a flat one at the kitchen line.
-            const high = first.speed.y * first.speed.y - 2 * GRAVITY * (1.72 - first.from.y);
-            if (first.speed.y > 3.4 && high > 0 && this.random() < 0.45) {
+            const high = first.speed.y * first.speed.y - 2 * GRAVITY * (1.95 - first.from.y);
+            if (this.soft === 0 && first.speed.y > 3.4 && high > 0 && this.random() < 0.45) {
                 const t = (first.speed.y + Math.sqrt(high)) / GRAVITY;
                 const there = along(first, t);
                 if (there.x * player.side > 0.7) {
@@ -355,7 +373,7 @@ export class Match {
         // Whoever cannot get there still goes for it.
         const share = reached ? 1 : Math.min(0.72, (TOP_SPEED * 0.8) / pace);
         return {
-            stroke: { kind, at, ball, backhand },
+            stroke: { kind, known: this.now, at, ball, backhand },
             x: lerp(player.at.x, x, share),
             z: lerp(player.at.z, z, share),
             reached,
@@ -384,7 +402,7 @@ export class Match {
         this.when(this.now + 1.3, () => {
             for (const player of this.players) {
                 player.mood = 0.4;
-                player.stroke = { kind: "tap", at: tap, ball: new Vector3(player.side * 0.03, 1.32, z), backhand: false };
+                player.stroke = { kind: "tap", known: this.now, at: tap, ball: new Vector3(player.side * 0.03, 1.32, z), backhand: false };
             }
         });
         this.when(tap + 0.7, () => {
