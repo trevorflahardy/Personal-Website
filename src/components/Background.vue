@@ -31,7 +31,7 @@ const step = () => {
     currentX += (targetX - currentX) * 0.055;
     currentY += (targetY - currentY) * 0.055;
     if (parallax.value) {
-        parallax.value.style.transform = `scale(1.06) translate3d(${currentX.toFixed(2)}px, ${currentY.toFixed(2)}px, 0)`;
+        parallax.value.style.transform = `scale(1.08) translate3d(${currentX.toFixed(2)}px, ${currentY.toFixed(2)}px, 0)`;
     }
     if (Math.abs(targetX - currentX) + Math.abs(targetY - currentY) > 0.05) {
         rafId = requestAnimationFrame(step);
@@ -70,7 +70,7 @@ onBeforeUnmount(() => {
     <div class="h-screen w-screen overflow-hidden">
         <canvas ref="canvas" v-show="glassMode === 'webgl'" class="absolute inset-0 h-full w-full" aria-hidden="true" />
 
-        <div v-show="glassMode === 'css'" ref="parallax" class="absolute inset-0 will-change-transform" style="transform: scale(1.06)">
+        <div v-show="glassMode === 'css'" ref="parallax" class="absolute inset-0 will-change-transform" style="transform: scale(1.08)">
             <transition name="fade" mode="in-out">
                 <div v-if="isDark" class="absolute inset-0 bg-center bg-clip-border bg-cover bg-apt-night" />
                 <div v-else class="absolute inset-0 bg-center bg-clip-border bg-cover bg-apt-day" />

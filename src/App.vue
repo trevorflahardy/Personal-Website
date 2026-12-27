@@ -9,6 +9,8 @@ import Footer from './components/Footer.vue';
 import Background from './components/Background.vue';
 import { useGlassGlow } from './composables/useGlassGlow';
 import { isBooted } from './boot/boot';
+import { film } from './intro/film';
+import IntroFilm from './intro/IntroFilm.vue';
 
 // Pointer-tracking specular light across every glass surface (site-wide).
 useGlassGlow();
@@ -38,4 +40,7 @@ const isFullBleed = computed(() => Boolean(route.meta?.fullBleed));
 			<Footer v-if="!isFullBleed" />
 		</div>
 	</main>
+
+	<!-- The page is already running underneath, so the film can hand over to it. -->
+	<IntroFilm v-if="isBooted && film" :video="film" />
 </template>

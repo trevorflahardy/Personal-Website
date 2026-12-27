@@ -10,7 +10,8 @@ The visitor is sitting in the room. As they scroll they stand up and look down o
 ## Rules
 
 - **One canvas.** `src/worlds/table.ts` has its own scene and camera. It draws to a texture, and `src/glass/room.ts` shows that texture in place of the room picture, so the glass bends the town too. Never add a second canvas.
-- **It starts from the photo.** `PHOTO` in `src/worlds/room.ts` holds how the room picture was taken. The camera begins in exactly that spot. If the picture changes, change it there and run `empty_room.py`.
+- **It starts from the photo.** `PHOTO` in `src/worlds/room.ts` holds how the room picture was taken, and the camera begins in exactly that spot.
+- **The room is two photos with distances.** `public/room/` has one from the chair and one from standing height, each with a `nearness` picture (the nearest distance divided by the distance). `room.ts` turns both into surfaces and blends from one to the other as the visitor stands. If a picture is rendered again, update its camera and `near` there. The table is in the photos, so only the town's shadows are drawn on it.
 - **`src/worlds/state.ts` is the only bridge** between the page and the renderer. It must not import three.js.
 - **`#main-content` is the scroller.** Position is measured in stops (`table.progress`). Each stop gets `w`, its distance from its own place, and everything it does is a function of `w` or of time.
 - **Three different places**, like spots on a game map. No two stops share the same surroundings, and the camera turns on the way, so each has its own view.
@@ -40,7 +41,7 @@ The visitor is sitting in the room. As they scroll they stand up and look down o
 | `stroll.ts` | Walks a person along a route to do a job, used by the gym and the garage |
 | `weather.ts` | Clouds, rain, birds (Trev does not want a rainbow) |
 | `world.ts` with `garage.ts`, `gym.ts`, `court.ts` | The three stops |
-| `room.ts` | The room and table in 3D |
+| `room.ts` | The room and table in 3D, from the two photos |
 
 ## Changing a model
 

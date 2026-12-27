@@ -41,7 +41,7 @@ import type { World } from "./world";
 // the glass bends the town like anything else behind it.
 
 /** Room metres to one metre in town. The whole map fits on the tabletop. */
-const SCALE = 0.0082;
+const SCALE = 0.0155;
 /** Middle of each stop's plot, in town. The plots are 9.2 by 4.7. */
 const plot = (key: WorldKey) => new Vector3(PLACES[key].x, PLOT_LIFT, PLACES[key].z);
 const PLOTS: Record<WorldKey, Vector3> = { garage: plot("garage"), gym: plot("gym"), court: plot("court") };
@@ -162,6 +162,12 @@ export class Table {
                 this.cast.add(world.root);
                 made.push([key, world]);
             }
+            await this.room.loaded;
+            for (const picture of this.room.pictures) {
+                await breath();
+                if (this.disposed) return;
+                this.renderer.initTexture(picture);
+            }
             await warmUp(this.renderer, this.scene, this.target, () => this.disposed);
             if (this.disposed) return;
             this.town = place;
@@ -254,7 +260,7 @@ export class Table {
         this.scene.environmentIntensity = lerp(0.42, 0.22, night);
         sky.intensity = lerp(lerp(1.45, 1.3, gloom), 0.95, night);
         sky.color.set(0xffffff).lerp(OVERCAST, gloom).lerp(NIGHT_SKY, night);
-        // By day light falls from the window on the right. At night it is the moon.
+        // By day light falls from the windows on the left. At night it is the moon.
         key.color.set(0xfff0d8).lerp(OVERCAST, gloom * 0.7).lerp(MOON, night);
         key.intensity = lerp(lerp(2.9, 1.5, gloom), 1.35, night);
         this.text.emissiveIntensity = lerp(0.4, 0.6, night);
@@ -313,6 +319,7 @@ export class Table {
 
         // Seated: exactly where the picture was taken, looking level.
         eye.lerp(SEAT, seated);
+        this.room.risen = 1 - seated;
         camera.position.copy(eye);
         camera.rotation.set(-shot.pitch * (1 - seated), yaw * (1 - seated), 0, "YXZ");
         camera.updateMatrix();
@@ -334,14 +341,14 @@ export class Table {
 
         // Shadows are sharpest on what is in view.
         const { key } = this;
-        const reach = Math.min(0.95, Math.max(14 * SCALE, shot.across * SCALE * 0.75));
+        const reach = Math.min(1.5, Math.max(14 * SCALE, shot.across * SCALE * 0.75));
         key.target.position.copy(look);
         key.position.copy(look).add(SUN);
         const box = key.shadow.camera;
         box.left = box.bottom = -reach;
         box.right = box.top = reach;
         box.near = 0.2;
-        box.far = 3;
+        box.far = 3.6;
         box.updateProjectionMatrix();
 
         this.town?.cull(camera, this.step);
@@ -409,7 +416,7 @@ export class Table {
 
 const UP = new Vector3(0, 1, 0);
 const SEAT = new Vector3(0, PHOTO.eye, 0);
-const SUN = new Vector3(0.75, 1.25, 0.6);
+const SUN = new Vector3(-1.2, 1.05, 0.3);
 const NIGHT_SKY = new Color(0x6f86cf);
 const MOON = new Color(0xa9bcff);
 const OVERCAST = new Color(0xc3cdd9);

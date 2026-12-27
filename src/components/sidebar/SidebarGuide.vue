@@ -51,16 +51,9 @@ function handleDismiss() {
                 <span class="sg-ring sg-ring--2" aria-hidden="true" />
 
                 <div class="sg-card" role="tooltip">
-                    <!-- Arrow pointing up-left toward the sidebar items -->
-                    <div class="sg-arrow" aria-hidden="true">
-                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                            <path d="M16 16 L4 4 M4 4 L10 4 M4 4 L4 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                    </div>
-
                     <div class="sg-content">
                         <p class="sg-label">PORTFOLIO NAVIGATION</p>
-                        <p class="sg-heading">Explore my work ←</p>
+                        <p class="sg-heading">Explore my work</p>
                         <p class="sg-body">Each project in the sidebar loads a unique showcase — click any entry to dive in.</p>
                     </div>
 
@@ -138,17 +131,11 @@ function handleDismiss() {
     50%      { border-color: rgba(255, 255, 255, 0.28); box-shadow: 0 0 0 1px rgba(255,255,255,0.08), 0 16px 48px rgba(0,0,0,0.55), 0 4px 12px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.1), 0 0 20px rgba(255,255,255,0.04); }
 }
 
-/* Arrow — sits at top-left of the card */
-.sg-arrow {
-    position: absolute;
-    top: 0.85rem;
-    right: 1rem;
-    color: rgba(255, 255, 255, 0.35);
-    animation: sg-nudge 2.5s ease-in-out 3s infinite;
-}
-@keyframes sg-nudge {
-    0%, 100% { transform: translate(0, 0); opacity: 0.35; }
-    50%      { transform: translate(-3px, -3px); opacity: 0.65; }
+/* Stay in the space left of the floating window, clear of the project list */
+@media (min-width: 1280px) {
+    .sg-card {
+        width: clamp(190px, calc(var(--window-x) - 2.25rem), 320px);
+    }
 }
 
 .sg-content { display: flex; flex-direction: column; gap: 0.3rem; }
@@ -221,7 +208,7 @@ function handleDismiss() {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .sg-ring, .sg-card, .sg-arrow { animation: none !important; }
+    .sg-ring, .sg-card { animation: none !important; }
     .guide-enter-active, .guide-leave-active { animation: none !important; }
 }
 </style>

@@ -1,4 +1,6 @@
 import {
+    DataTexture,
+    LinearFilter,
     LinearMipmapLinearFilter,
     Mesh,
     PlaneGeometry,
@@ -15,9 +17,12 @@ import {
 export type Theme = "day" | "night";
 
 const SOURCES: Record<Theme, string> = {
-    day: "/AptDay.png",
-    night: "/AptNight.png",
+    day: "/room/day.webp",
+    night: "/room/night.webp",
 };
+
+/** How near each point of the picture is: 1 is the nearest thing, 0 is far away. */
+const NEARNESS = "/room/nearness.webp";
 
 /** Where the whole picture falls on the screen, in CSS pixels. */
 export interface RoomView {
@@ -27,8 +32,12 @@ export interface RoomView {
     height: number;
 }
 
-/** Overscan, so the parallax drift never uncovers an edge. */
-const OVERSCAN = 1.06;
+/**
+ * Overscan, so the parallax drift never uncovers an edge. The picture was
+ * rendered this much wider than the last view of the intro film, so the two
+ * line up when the film ends.
+ */
+const OVERSCAN = 1.08;
 
 const LITE = window.matchMedia("(pointer: coarse)").matches;
 
@@ -46,6 +55,8 @@ const fragmentShader = /* glsl */ `
     uniform sampler2D night;
     uniform float mixNight;
     uniform vec2 cover;
+    uniform sampler2D nearness;
+    uniform vec2 lean;
     uniform sampler2D town;
     uniform float townMix;
     uniform float townSoft;
@@ -79,7 +90,11 @@ const fragmentShader = /* glsl */ `
     }
 
     void main() {
-        vec2 uv = (vUv - 0.5) * cover + 0.5;
+        vec2 at = (vUv - 0.5) * cover + 0.5;
+        // Near things slide further than far ones. Look up what lands here by
+        // stepping back along the lean until the distances agree.
+        vec2 uv = at;
+        for (int i = 0; i < 5; i++) uv = at - lean * texture2D(nearness, uv).r;
         vec3 color = mix(texture2D(day, uv).rgb, texture2D(night, uv).rgb, mixNight);
         if (townMix > 0.0) color = mix(color, table(vClip.xy / vClip.w * 0.5 + 0.5), townMix);
 
@@ -99,23 +114,29 @@ export class Room {
     readonly mesh: Mesh<PlaneGeometry, ShaderMaterial>;
     private readonly loader = new TextureLoader();
     private readonly textures: Partial<Record<Theme, Promise<Texture>>> = {};
+    private nearness?: Promise<Texture | void>;
     private aspect = 16 / 9;
     private readonly size = new Vector2(1, 1);
 
     constructor() {
         const blank = new Texture();
+        // Black, so the room stays flat until its distances arrive.
+        const far = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+        far.needsUpdate = true;
         this.mesh = new Mesh(
             new PlaneGeometry(1, 1),
             new ShaderMaterial({
                 // Fewer looks at a blurrier copy on phones, where each one costs more.
-            defines: LITE ? { TAPS: 5, REACH: 0.0028 } : { TAPS: 12, REACH: 0.0019 },
-            vertexShader,
+                defines: LITE ? { TAPS: 5, REACH: 0.0028 } : { TAPS: 12, REACH: 0.0019 },
+                vertexShader,
                 fragmentShader,
                 uniforms: {
                     day: { value: blank },
                     night: { value: blank },
                     mixNight: { value: 0 },
                     cover: { value: new Vector2(1, 1) },
+                    nearness: { value: far },
+                    lean: { value: new Vector2(0, 0) },
                     town: { value: blank },
                     townMix: { value: 0 },
                     townSoft: { value: 0 },
@@ -137,6 +158,21 @@ export class Room {
                 this.fit();
                 return texture;
             }));
+    }
+
+    /** Loads the distances that give the room its depth. Without them it only drifts. */
+    loadDepth() {
+        return (this.nearness ??= this.loader.loadAsync(NEARNESS).then((texture) => {
+            texture.minFilter = LinearFilter;
+            texture.generateMipmaps = false;
+            this.mesh.material.uniforms.nearness.value = texture;
+            return texture;
+        }).catch(() => {}));
+    }
+
+    /** Slides the nearest things this far across the picture, as a share of its size. */
+    lean(x: number, y: number) {
+        this.mesh.material.uniforms.lean.value.set(x, y);
     }
 
     set mixNight(value: number) {
@@ -177,6 +213,7 @@ export class Room {
 
     dispose() {
         Object.values(this.textures).forEach((t) => t.then((x) => x.dispose(), () => {}));
+        this.nearness?.then((texture) => texture?.dispose());
         this.mesh.geometry.dispose();
         this.mesh.material.dispose();
     }

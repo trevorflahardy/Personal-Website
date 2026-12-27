@@ -4,6 +4,7 @@ import { useRoute } from "vue-router";
 import Project, { ProjectProps } from "./Project.vue";
 import SidebarGuide from "./SidebarGuide.vue";
 import { atTable } from "@/worlds/state";
+import { film } from "@/intro/film";
 import { useSidebarGuide } from "@/composables/useSidebarGuide";
 import { routerLinkName as chaiRouterLink, icon as chaiIcon } from "@/pages/chai/info";
 import { routerLinkName as docuflowRouterLink } from "@/pages/docuflow/info";
@@ -89,7 +90,7 @@ function handleProjectClick() {
     </div>
 
     <!-- First-visit navigation guide — teleports to body -->
-    <SidebarGuide v-if="!atTable" />
+    <SidebarGuide v-if="!atTable && !film" />
 </template>
 
 <style scoped>

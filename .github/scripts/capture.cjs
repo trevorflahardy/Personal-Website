@@ -70,6 +70,7 @@ async function openPage(browser, route, options, { intro = false } = {}) {
     await context.addInitScript(() => {
       sessionStorage.setItem('site-booted', '1');
       localStorage.setItem('sidebar-guide-v1', 'true');
+      localStorage.setItem('intro-seen', '1');
     });
   }
   context.setDefaultTimeout(90_000);
@@ -137,7 +138,11 @@ async function recording(browser, route, theme, { intro = false } = {}) {
   try {
     await page.locator('#main-content').waitFor();
     await page.waitForTimeout(4_000);
-    if (!intro) {
+    if (intro) {
+      // The intro film, then the page it hands over to.
+      await page.locator('.intro').waitFor({ state: 'detached', timeout: 60_000 });
+      await page.waitForTimeout(2_000);
+    } else {
       const { max } = await scrollInfo(page);
       const start = Date.now();
       for (let progress = 0; max > 0 && progress < 1; ) {

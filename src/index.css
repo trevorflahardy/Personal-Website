@@ -74,8 +74,8 @@
   --color-pp-deep: #0f392b;
 
   /* Background images */
-  --background-image-apt-day: url("/AptDay.png");
-  --background-image-apt-night: url("/AptNight.png");
+  --background-image-apt-day: url("/room/day.webp");
+  --background-image-apt-night: url("/room/night.webp");
 
   /* Font family */
   --font-family-sf-pro-display:
