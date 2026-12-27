@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from "vue";
 import { glassMode } from "@/glass/registry";
-import { atTable, table } from "@/worlds/state";
+import { atTable, onLabel, table } from "@/worlds/state";
 import { stops, worldCopy } from "./stops";
 import { useStops } from "./useStops";
 import HelloPanel from "./HelloPanel.vue";
@@ -17,9 +17,11 @@ const copy = computed(() => (stop.value.world ? worldCopy[stop.value.world] : nu
 const surface = useTemplateRef<HTMLElement>("surface");
 const dragging = ref(false);
 let startX = 0;
+let moved = false;
 const LIMIT = 0.6;
 
 const onDown = (event: PointerEvent) => {
+    moved = false;
     if (!copy.value || event.pointerType === "touch") return;
     dragging.value = true;
     startX = event.clientX;
@@ -29,8 +31,15 @@ const onMove = (event: PointerEvent) => {
     table.pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
     table.pointer.y = (event.clientY / window.innerHeight) * 2 - 1;
     if (!dragging.value) return;
+    if (Math.abs(event.clientX - startX) > 5) moved = true;
     const turn = (event.clientX - startX) / 420;
     table.yaw = LIMIT * Math.tanh(turn / LIMIT);
+    table.wake();
+};
+/** A click or tap that was not a drag. The table looks what it was on. */
+const onClick = (event: MouseEvent) => {
+    if (!copy.value || moved) return;
+    table.tap = { x: (event.clientX / window.innerWidth) * 2 - 1, y: (event.clientY / window.innerHeight) * 2 - 1 };
     table.wake();
 };
 const onUp = () => {
@@ -53,8 +62,8 @@ const onUp = () => {
                 </Transition>
             </Teleport>
 
-            <div ref="surface" class="surface" :class="{ 'surface--live': copy, 'surface--held': dragging }"
-                @pointerdown="onDown" @pointerup="onUp" @pointercancel="onUp" />
+            <div ref="surface" class="surface" :class="{ 'surface--live': copy, 'surface--label': onLabel, 'surface--held': dragging }"
+                @click="onClick" @pointerdown="onDown" @pointerup="onUp" @pointercancel="onUp" />
 
             <!-- One window for the whole page. It moves aside for the table. -->
             <section v-glass-pane class="window" :data-glass-off="turning ? '' : undefined" :class="{ 'window--aside': atTable, 'window--away': turning, 'glass-thick': glassMode === 'css' }">
@@ -95,6 +104,10 @@ const onUp = () => {
 .surface--live {
     pointer-events: auto;
     cursor: grab;
+}
+
+.surface--label {
+    cursor: pointer;
 }
 
 .surface--held {

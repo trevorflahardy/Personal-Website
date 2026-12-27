@@ -32,6 +32,7 @@ One sticky canvas sits behind three chapters, then a flat section follows.
 - Facts come from github.com/trevorflahardy/slice-guard. Approving and denying is on the README's plan, not in the code, and the parser isn't connected to uploads. Keep saying so until that changes.
 - Trev called the cartoon version too cartoony. Keep real materials, studio light, and a plain gray wall. The plastic is the only strong color.
 - The printer is our own model. No maker's name or logo, and no wording that suggests an endorsement.
+- The head follows the large enclosed machines (Trev, 2026-12-27): graphite shell, smoky cover with the fan and heatsink showing, cutter lever, light bar. Everything rides on grooved linear rails, never round rods.
 - The bed sinks as the print grows. The head only moves sideways, because that is how these machines work.
 - Type is Onest: bold for the name, medium for headings.
 - Say why it exists first: a university lab with 12 printers and many students.

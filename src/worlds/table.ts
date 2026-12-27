@@ -30,7 +30,7 @@ import { breath, warmUp } from "./warm";
 import { Gym } from "./gym";
 import { DEPTH, PLACES, PLOT_LIFT } from "./map";
 import { PHOTO, RoomModel, TABLE } from "./room";
-import { table, WORLD_KEYS, type WorldKey } from "./state";
+import { onLabel, table, WORLD_KEYS, type WorldKey } from "./state";
 import { Town } from "./town";
 import { Weather } from "./weather";
 import type { World } from "./world";
@@ -102,6 +102,7 @@ export class Table {
     private detail = 0;
     private step = 0;
     private readonly size = new Vector2();
+    private readonly screen = new Vector2();
 
     constructor(
         private readonly renderer: WebGLRenderer,
@@ -197,7 +198,7 @@ export class Table {
 
     /** How strongly the edges fall out of focus, as they do with small things. */
     get soft() {
-        return ramp(this.progress, 0.2, 0.7) * (1 - ramp(this.progress, LAST + 0.3, LAST + 0.8));
+        return ramp(this.progress, 0.6, 0.98) * (1 - ramp(this.progress, LAST + 0.3, LAST + 0.8));
     }
 
     /** Moves everything on by one frame. Returns true while it needs more. */
@@ -218,8 +219,9 @@ export class Table {
         const settling = Math.abs(target - p) > 0.0004 || Math.abs(table.yaw + this.yaw) > 0.001;
         if (this.mix <= 0) return settling;
 
-        // The town waits until it has loaded, then grows as the visitor stands.
-        const wanted = this.town ? ramp(p, 0.16, 0.74) * (1 - ramp(p, LAST + 0.36, LAST + 0.84)) : 0;
+        // The town waits until it has loaded, then grows as the visitor stands. All
+        // of it is there for a moment before the camera goes down to the first stop.
+        const wanted = this.town ? ramp(p, 0.12, 0.6) * (1 - ramp(p, LAST + 0.36, LAST + 0.84)) : 0;
         this.growth = this.still ? wanted : approach(this.growth, wanted, 14, dt);
         this.town?.update(time, step, this.growth, night);
         this.weather.update(time, p, ramp(this.growth, 0.75, 1), night);
@@ -285,7 +287,7 @@ export class Table {
             // It turns on the way, so each place has a view of its own.
             yaw: lerp(PLACES[WORLD_KEYS[from - 1]].turn, PLACES[WORLD_KEYS[to - 1]].turn, glide),
         };
-        const away = (1 - ramp(p, 0.42, 0.98)) + ramp(p, LAST + 0.02, LAST + 0.5);
+        const away = (1 - ramp(p, 0.64, 1)) + ramp(p, LAST + 0.02, LAST + 0.5);
         const mix = (from: number, to: number) => lerp(from, to, away);
         return {
             x: mix(near.x, whole.x),
@@ -302,7 +304,7 @@ export class Table {
     render(view: RoomView, width: number, height: number) {
         const { camera, renderer, target } = this;
         const p = this.progress;
-        const seated = 1 - ramp(p, 0.02, 0.56) * (1 - ramp(p, LAST + 0.42, LAST + 0.96));
+        const seated = 1 - ramp(p, 0.02, 0.5) * (1 - ramp(p, LAST + 0.42, LAST + 0.96));
         const shot = this.shot(width / height);
         const narrow = width / height < 0.8;
 
@@ -367,14 +369,35 @@ export class Table {
         this.cursorMoved = true;
     }
 
+    /** Lights up the label under the cursor, and does what a clicked one says. */
     private pick() {
-        if (!this.cursorMoved) return;
+        const { tap, ask } = table;
+        if (!this.cursorMoved && !tap && !ask) return;
         this.cursorMoved = false;
-        const world = this.worlds[WORLD_KEYS[Math.round(this.progress) - 1]];
-        if (!world?.root.visible) return;
-        this.raycaster.setFromCamera(this.cursor, this.camera);
+        table.tap = table.ask = null;
+        const stop = Math.round(this.progress);
+        const world = Math.abs(this.progress - stop) < 0.1 ? this.worlds[WORLD_KEYS[stop - 1]] : undefined;
+        if (!world?.root.visible) {
+            onLabel.value = false;
+            return;
+        }
+        if (!LITE) {
+            world.hovered = this.find(world, this.cursor);
+            onLabel.value = world.hovered !== null;
+        }
+        const chosen = tap ? this.find(world, this.cursor.set(tap.x, -tap.y))?.spec.text : ask;
+        if (chosen && !this.still) world.play(chosen);
+    }
+
+    /** The label at a point, or the one for the thing at that point. */
+    private find(world: World, at: Vector2) {
+        const { width, height } = this.renderer.getSize(this.screen);
+        const [x, y] = [((at.x + 1) / 2) * width, ((1 - at.y) / 2) * height];
+        const words = world.calloutNear(this.camera, x, y, width, height, LITE ? 26 : 12);
+        if (words) return words;
+        this.raycaster.setFromCamera(at, this.camera);
         const hit = this.raycaster.intersectObject(world.root, true)[0];
-        world.hovered = hit ? world.calloutFor(hit.object) : null;
+        return hit ? world.calloutFor(hit.object) : null;
     }
 
     dispose() {

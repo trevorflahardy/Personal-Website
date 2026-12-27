@@ -7,6 +7,11 @@ import { onSwipe } from "./swipe";
 
 /** Scroll distance between two stops, in screens. */
 const STRIDE = 1.5;
+/** Fastest flight between stops, in stops per second. Standing up takes its time, so the island can be seen. */
+const RISE = 0.3;
+const HOP = 0.75;
+/** Seconds the flight takes to get going and to slow down. */
+const EASE = 0.28;
 
 /**
  * Turns the scroll position into a place along the stops, settles on the
@@ -14,6 +19,8 @@ const STRIDE = 1.5;
  */
 export function useStops() {
     const current = ref(0);
+    /** The stop that is in view. It trails `current`, because the camera takes longer than the wheel. */
+    const shown = ref(0);
     /** True while the camera is on its way to another stop. */
     const turning = ref(false);
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -29,34 +36,60 @@ export function useStops() {
     /** The stop the page is on its way to, so that quick swipes add up. */
     let heading: number | null = null;
     let rest = 0;
+    /** Stops per second, right now. */
+    let speed = 0;
+    let last = 0;
 
     const stride = () => (scroller?.clientHeight ?? 1) * STRIDE;
 
+    /** Scroll position in stops. */
+    const scrolled = () => (scroller?.scrollTop ?? 0) / stride();
+
     const read = () => {
         if (!scroller) return;
-        table.progress = scroller.scrollTop / stride();
-        const next = Math.min(stops.length - 1, Math.round(table.progress));
+        const next = Math.min(stops.length - 1, Math.round(scrolled()));
         if (next !== current.value) {
             current.value = next;
             table.hold = false;
             table.yaw = 0;
         }
+        if (reduced) fly(scrolled());
+        window.clearTimeout(rest);
+        rest = window.setTimeout(settle, 200);
+    };
+
+    /** Puts the camera and the windows at a place along the stops. */
+    const fly = (p: number) => {
+        table.progress = p;
+        shown.value = Math.min(stops.length - 1, Math.round(p));
         // The window clears off while the camera flies, and comes back smaller
         // beside each world. It changes size while nobody can see it.
-        const p = table.progress;
         turning.value = p > 0.2 && p < 3.8 && Math.abs(p - Math.round(p)) > 0.2;
         // It turns back into the big window a little early, to be ready on arrival.
         atTable.value = p > 0.2 && p < 3.6;
         table.wake();
-        window.clearTimeout(rest);
-        rest = window.setTimeout(settle, 200);
+    };
+
+    /** Follows the scroll position, but never faster than there is something to see. */
+    const follow = (time: number) => {
+        const dt = Math.min(0.05, (time - last) / 1000);
+        last = time;
+        const p = table.progress;
+        const left = scrolled() - p;
+        if (Math.abs(left) < 0.0003 && Math.abs(speed) < 0.001) return;
+        // Longer trips go faster, so the last stop is never far away.
+        const top = (p < 1 ? RISE : HOP) * Math.max(1, Math.abs(left));
+        const wanted = Math.max(-top, Math.min(top, left / EASE));
+        speed += (wanted - speed) * (1 - Math.exp(-dt / (EASE / 4)));
+        const step = speed * dt;
+        fly(Math.abs(step) > Math.abs(left) ? p + left : p + step);
     };
 
     /** On touch screens the page never stays between two stops. */
     const settle = () => {
         if (heading !== null || !window.matchMedia("(pointer: coarse)").matches) return;
-        const nearest = Math.round(table.progress);
-        if (Math.abs(table.progress - nearest) > 0.004) go(nearest, 0.6);
+        const nearest = Math.round(scrolled());
+        if (Math.abs(scrolled() - nearest) > 0.004) go(nearest, 0.6);
     };
 
     const go = (index: number, duration = 1.6) => {
@@ -93,6 +126,7 @@ export function useStops() {
             lenis.on("virtual-scroll", () => (heading = null));
             const tick = (time: number) => {
                 lenis?.raf(time);
+                follow(time);
                 frame = requestAnimationFrame(tick);
             };
             frame = requestAnimationFrame(tick);
@@ -101,12 +135,13 @@ export function useStops() {
         observer = new ResizeObserver(measure);
         observer.observe(scroller);
         stopSwipes = onSwipe(scroller, (direction) => {
-            const from = heading ?? Math.round(table.progress);
+            const from = heading ?? Math.round(scrolled());
             const next = Math.min(stops.length - 1, Math.max(0, from + direction));
             if (next !== from || heading === null) go(next, 1.25);
         });
         openTable();
         measure();
+        fly(scrolled());
     });
 
     onBeforeUnmount(() => {
@@ -120,5 +155,5 @@ export function useStops() {
         closeTable();
     });
 
-    return { current, stop: computed(() => stops[current.value]), trackHeight, turning, go };
+    return { current, stop: computed(() => stops[shown.value]), trackHeight, turning, go };
 }

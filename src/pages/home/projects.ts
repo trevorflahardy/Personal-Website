@@ -1,4 +1,5 @@
 import { routerLinkName as baroRs } from "../baro-rs/info";
+import { routerLinkName as basta } from "../basta/info";
 import { routerLinkName as chai } from "../chai/info";
 import { routerLinkName as studyHub } from "../cnt/info";
 import { routerLinkName as docuflow } from "../docuflow/info";
@@ -11,6 +12,7 @@ import { routerLinkName as sliceGuard } from "../slice-guard/info";
 
 export const projects = [
     { name: "Baro", to: baroRs, blurb: "A small round companion that feels the room around it" },
+    { name: "Basta", to: basta, blurb: "An iPhone app that saves the recipe and skips the life story" },
     { name: "Pickle Pockets", to: picklePockets, blurb: "A 3D-printed holder that clips pickleballs to your bag" },
     { name: "Rootline", to: rootline, blurb: "A family tree you build together" },
     { name: "Slice Guard", to: sliceGuard, blurb: "Runs a 3D-printing lab’s requests" },
