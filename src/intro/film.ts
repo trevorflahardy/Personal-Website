@@ -41,7 +41,7 @@ export async function loadFilm(report: (progress: number) => void): Promise<void
     const video = document.createElement("video");
     const name = useTheme().isDark.value ? "night" : "day";
     // AV1 is about half the size. Safari only plays it on newer chips.
-    const av1 = video.canPlayType(`video/webm; codecs="av01.0.09M.08"`) === "probably";
+    const av1 = video.canPlayType(`video/webm; codecs="av01.0.09M.10"`) === "probably";
     video.src = `/intro/${name}.${av1 ? "webm" : "mp4"}`;
     video.preload = "auto";
     video.playsInline = true;
