@@ -13,7 +13,7 @@ The section headings are one sentence, Trev's App Store line, broken at its comm
 
 ## Rules
 
-- `public/basta/` (support and privacy) is a separate site that Apple needs. Don't change its wording from here.
+- `public/basta/` (support and privacy) is a separate site that Apple needs. Its source is `docs/site/` in the Basta repo: copy it from there, don't edit it here, and ask Trev before publishing new wording.
 - Write "Basta". All capitals is only for the logo.
 - Say only what the app does. The facts are in the private Basta repo (README, CHANGELOG, `docs/app-store.md`). Don't claim timers, unit conversion, meal plans or reading video, and don't name other apps.
 - "Kept on your iPhone" stops being true if iCloud sync ships. "Where it is now" changes with testing and launch.
