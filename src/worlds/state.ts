@@ -18,12 +18,19 @@ export const table = {
     yaw: 0,
     /** Cursor position from -1 to 1. */
     pointer: { x: 0, y: 0 },
+    /** A click or tap on the table, from -1 to 1, that nobody has looked at yet. */
+    tap: null as { x: number; y: number } | null,
+    /** The words of a label that was chosen with the keyboard. */
+    ask: null as string | null,
     /** Asks for a new frame. The stage fills this in. */
     wake: () => {},
 };
 
 /** True while a world has the visitor's attention, so the page can make room. */
 export const atTable = shallowRef(false);
+
+/** True while the cursor is on something in a world that can be clicked. */
+export const onLabel = shallowRef(false);
 
 type Listener = (open: boolean) => void;
 let open = false;
@@ -45,7 +52,7 @@ export function openTable() {
 
 export function closeTable() {
     open = false;
-    atTable.value = false;
-    Object.assign(table, { progress: 0, hold: false, yaw: 0 });
+    atTable.value = onLabel.value = false;
+    Object.assign(table, { progress: 0, hold: false, yaw: 0, tap: null, ask: null });
     listener?.(false);
 }

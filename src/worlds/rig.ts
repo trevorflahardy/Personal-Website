@@ -1,4 +1,4 @@
-import { Quaternion, Vector3, type Object3D } from "three";
+import { Euler, Quaternion, Vector3, type Object3D } from "three";
 
 // Poses the small people. Limb lengths match LIMBS in
 // tools/table-worlds/person.py. A limb points down its pivot's -Y at rest.
@@ -18,6 +18,7 @@ const bend = new Vector3();
 const joint = new Vector3();
 const local = new Vector3();
 const inverse = new Quaternion();
+const sole = new Euler(0, 0, 0, "YXZ");
 
 type Side = "l" | "r";
 
@@ -79,8 +80,30 @@ export class Person {
         this.paddle.rotation.y = Math.atan2(local.x, local.z);
     }
 
-    /** Plants a foot at (x, z) on the floor, with the knee bending forward. */
-    plant(side: Side, x: number, z: number, lift = 0) {
+    /** Puts something in the right hand. Its handle runs up and down. */
+    hold(thing: Object3D) {
+        this.parts.forearm_r.add(thing);
+        thing.position.set(0, -FOREARM - 0.01, 0.02);
+    }
+
+    /** How far a point is out of the paddle's reach, in the space of the figure. */
+    short(target: Vector3, out: Vector3) {
+        this.root.updateWorldMatrix(true, true);
+        out.copy(target).sub(this.root.worldToLocal(this.parts.arm_r.getWorldPosition(local)));
+        return out.multiplyScalar(Math.max(0, 1 - ((UPPER_ARM + TO_PADDLE) * 0.985) / out.length()));
+    }
+
+    /** Where the other hand goes to hold the paddle as well. */
+    grip(out: Vector3) {
+        this.root.updateWorldMatrix(true, true);
+        return this.root.worldToLocal(this.parts.forearm_r.localToWorld(out.set(0, -FOREARM - 0.1, 0)));
+    }
+
+    /**
+     * Plants a foot at (x, z) on the floor, with the knee bending forward.
+     * `heading` turns the toes to the left and `pitch` points them down.
+     */
+    plant(side: Side, x: number, z: number, lift = 0, heading = 0, pitch = 0) {
         this.root.updateWorldMatrix(true, true);
         local.set(x, ANKLE + lift, z);
         this.root.localToWorld(local);
@@ -88,9 +111,10 @@ export class Person {
         const leg = this.parts[`leg_${side}`];
         const shin = this.parts[`shin_${side}`];
         solve(leg, shin, local, THIGH, SHIN, FORWARD);
-        // Keep the sole flat.
+        // Keep the sole flat, or as asked.
         const foot = this.parts[`foot_${side}`];
         foot.quaternion.copy(leg.quaternion).multiply(shin.quaternion).premultiply(this.hips.quaternion).invert();
+        foot.quaternion.multiply(inverse.setFromEuler(sole.set(pitch, heading, 0)));
     }
 }
 
