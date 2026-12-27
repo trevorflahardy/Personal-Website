@@ -2,6 +2,7 @@ import { Group, Mesh, Vector3, type MeshStandardMaterial, type Object3D } from "
 import type { Font } from "three/addons/loaders/FontLoader.js";
 import { pop, ramp } from "./ease";
 import { Callout, forget, words, type CalloutSpec } from "./labels";
+import { weld, weldParts } from "./weld";
 
 export interface Moment {
     /** Scroll position from this world's stop. 0 is settled, and ±0.5 is the next stop's halfway mark. */
@@ -39,6 +40,7 @@ export abstract class World {
 
     constructor(readonly model: Group) {
         this.root.add(model);
+        weldParts(model);
         model.traverse((node) => {
             if (!(node instanceof Mesh)) return;
             node.castShadow = true;
@@ -48,6 +50,7 @@ export abstract class World {
 
     /** Gives the world an outside, which lifts away as the visitor arrives. */
     cover(shell: Object3D) {
+        weld(shell);
         shell.traverse((node) => {
             node.castShadow = node.receiveShadow = true;
         });
@@ -82,7 +85,8 @@ export abstract class World {
             this.shell.scale.setScalar(1 - ramp(open, 0.55, 1) * 0.98);
             this.model.visible = open > 0.002;
         }
-        const moving = this.act(moment);
+        // Nobody sees inside while the roof is on.
+        const moving = this.model.visible && this.act(moment);
 
         const away = 1 - ramp(w, 0.08, 0.18);
         if (this.heading) {

@@ -20,12 +20,13 @@ import {
     type WebGLRenderer,
 } from "three";
 import { FontLoader, type Font, type FontData } from "three/addons/loaders/FontLoader.js";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import type { RoomView } from "@/glass/room";
 import { Court } from "./court";
 import { approach, clamp01, lerp, ramp } from "./ease";
 import { Garage } from "./garage";
+import { breath, warmUp } from "./warm";
 import { Gym } from "./gym";
 import { DEPTH, PLACES, PLOT_LIFT } from "./map";
 import { PHOTO, RoomModel, TABLE } from "./room";
@@ -46,6 +47,10 @@ const plot = (key: WorldKey) => new Vector3(PLACES[key].x, PLOT_LIFT, PLACES[key
 const PLOTS: Record<WorldKey, Vector3> = { garage: plot("garage"), gym: plot("gym"), court: plot("court") };
 const MAKERS = { garage: Garage, gym: Gym, court: Court };
 const LAST = WORLD_KEYS.length;
+/** Phones and tablets get fewer pixels and a smaller shadow map. */
+const LITE = window.matchMedia("(pointer: coarse)").matches;
+/** How sharp the town is drawn, from what a device starts with down to the least. */
+const DETAIL = LITE ? [0.8, 0.65, 0.5] : [1, 0.8, 0.65, 0.5];
 /** Focal length over screen height, for a 34 degree view from above. */
 const LENS = 0.5 / Math.tan((17 * Math.PI) / 180);
 
@@ -66,6 +71,8 @@ export class Table {
     private readonly scene = new Scene();
     private readonly camera = new PerspectiveCamera();
     private readonly board = new Group();
+    /** Everything that grows on the board. Hidden until all of it is ready. */
+    private readonly cast = new Group();
     private readonly room: RoomModel;
     private readonly weather = new Weather();
     private town: Town | null = null;
@@ -92,6 +99,8 @@ export class Table {
     private progress = 0;
     private growth = 0;
     private disposed = false;
+    private detail = 0;
+    private step = 0;
     private readonly size = new Vector2();
 
     constructor(
@@ -103,54 +112,71 @@ export class Table {
         this.room = new RoomModel(wake);
         this.board.position.copy(TABLE).y += DEPTH * SCALE;
         this.board.scale.setScalar(SCALE);
-        this.board.add(this.weather.group, ...this.lamps);
+        this.cast.visible = false;
+        this.cast.add(this.weather.group);
+        this.board.add(this.cast, ...this.lamps);
 
         const { key } = this;
         key.castShadow = true;
-        key.shadow.mapSize.set(2048, 2048);
+        key.shadow.mapSize.setScalar(LITE ? 1024 : 2048);
         key.shadow.radius = 3;
         key.shadow.bias = -0.0004;
         key.shadow.normalBias = 0.07 * SCALE;
         this.scene.add(this.room.group, this.board, this.sky, key, key.target);
     }
 
-    /** Everything on the table, in one go: the town needs all of it. */
+    /**
+     * Everything on the table. It downloads together, then gets ready in small
+     * steps while the visitor reads, so nothing is left to do when they scroll.
+     */
     private async load() {
-        const model = (name: string) => this.loader.loadAsync(`/worlds/${name}.glb`);
+        const names = ["town", "traffic", "people", "shells", ...WORLD_KEYS];
+        const files = names.map((name) => fetch(`/worlds/${name}.glb`).then((response) => response.arrayBuffer()));
+        const letters = fetch("/worlds/inter.json").then((response) => response.json() as Promise<FontData>);
         try {
-            const [town, traffic, people, shells, font, ...worlds] = await Promise.all([
-                model("town"),
-                model("traffic"),
-                model("people"),
-                model("shells"),
-                fetch("/worlds/inter.json")
-                    .then((response) => response.json() as Promise<FontData>)
-                    .then((data): Font => new FontLoader().parse(data)),
-                ...WORLD_KEYS.map(model),
-            ]);
-            if (this.disposed) return;
-            const place = new Town(town, traffic, people);
-            this.board.add(place.group);
+            const buffers = await Promise.all(files);
+            const font: Font = new FontLoader().parse(await letters);
+            // Let the page arrive first, unless they are already on their way.
+            for (let wait = 0; wait < 10 && this.progress < 0.02 && !this.still; wait++) await breath(100);
+            const models: Record<string, GLTF> = {};
+            for (const [i, name] of names.entries()) {
+                models[name] = await this.loader.parseAsync(buffers[i], "");
+                await breath();
+                if (this.disposed) return;
+            }
+            const { town, traffic, people, shells } = models;
+            const place = new Town(town, traffic, people, LITE);
+            this.cast.add(place.group);
             place.light(shells.scene);
-            const made = WORLD_KEYS.map((key, i) => {
-                const world = new MAKERS[key](worlds[i].scene);
+            const made: [WorldKey, World][] = [];
+            for (const key of WORLD_KEYS) {
+                await breath();
+                if (this.disposed) return;
+                const world = new MAKERS[key](models[key].scene);
                 world.addWords(font, { text: [this.text, this.edge], accent: this.accent });
                 const shell = shells.scene.getObjectByName(`${key}_shell`);
                 if (shell) world.cover(shell);
                 world.root.position.copy(PLOTS[key]);
                 world.root.rotation.y = PLACES[key].turn;
-                this.board.add(world.root);
-                return [key, world] as const;
-            });
-            // Compile everything now, so the first look does not stall.
-            await this.renderer.compileAsync(this.scene, this.camera);
+                this.cast.add(world.root);
+                made.push([key, world]);
+            }
+            await warmUp(this.renderer, this.scene, this.target, () => this.disposed);
             if (this.disposed) return;
             this.town = place;
             made.forEach(([key, world]) => (this.worlds[key] = world));
+            this.cast.visible = true;
             this.wake();
         } catch (error) {
             console.warn("The town could not load.", error);
         }
+    }
+
+    /** Draws the town with fewer pixels. False when it is already at the least. */
+    simplify(): boolean {
+        if (this.mix <= 0 || this.detail >= DETAIL.length - 1) return false;
+        this.detail++;
+        return true;
     }
 
     /** How much of the backdrop is this scene, not the picture of the room. */
@@ -171,10 +197,11 @@ export class Table {
     /** Moves everything on by one frame. Returns true while it needs more. */
     update(now: number, dt: number, night: number, environment: Texture | null): boolean {
         const time = this.still ? 20 : now / 1000;
-        const step = this.still ? 0 : dt;
+        const step = (this.step = this.still ? 0 : dt);
         const target = this.still ? Math.round(table.progress) : table.progress;
         this.progress = this.still ? target : approach(this.progress, target, 9, dt);
         const p = this.progress;
+        this.scene.environment = environment;
         if (!this.started) {
             this.started = true;
             this.load();
@@ -191,7 +218,7 @@ export class Table {
         this.town?.update(time, step, this.growth, night);
         this.weather.update(time, p, ramp(this.growth, 0.75, 1), night);
         this.room.night = night;
-        this.light(night, environment);
+        this.light(night);
         this.pick();
 
         const { pitch, yaw } = this.shot(1);
@@ -219,10 +246,9 @@ export class Table {
         return settling || !this.still;
     }
 
-    private light(night: number, environment: Texture | null) {
+    private light(night: number) {
         const { sky, key } = this;
         const gloom = this.weather.gloom;
-        this.scene.environment = environment;
         this.scene.environmentIntensity = lerp(0.42, 0.22, night);
         sky.intensity = lerp(lerp(1.45, 1.3, gloom), 0.95, night);
         sky.color.set(0xffffff).lerp(OVERCAST, gloom).lerp(NIGHT_SKY, night);
@@ -316,7 +342,9 @@ export class Table {
         box.far = 3;
         box.updateProjectionMatrix();
 
-        renderer.getDrawingBufferSize(this.size);
+        this.town?.cull(camera, this.step);
+
+        renderer.getDrawingBufferSize(this.size).multiplyScalar(DETAIL[this.detail]).round();
         if (target.width !== this.size.x || target.height !== this.size.y) target.setSize(this.size.x, this.size.y);
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = PCFShadowMap;

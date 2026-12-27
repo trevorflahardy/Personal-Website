@@ -128,18 +128,20 @@ html:not(.dark) .still-night {
     overflow: hidden;
     /* Its panels lay out by its width, not the browser's. */
     container-type: size;
-    transition:
-        left 900ms cubic-bezier(0.32, 0.72, 0, 1),
-        top 900ms cubic-bezier(0.32, 0.72, 0, 1),
-        width 900ms cubic-bezier(0.32, 0.72, 0, 1),
-        height 900ms cubic-bezier(0.32, 0.72, 0, 1),
-        opacity 260ms ease;
+    transition: opacity 260ms ease;
 }
 
 /* Clears the way while the camera flies. */
 .window--away {
     opacity: 0;
     pointer-events: none;
+    /* It changes size once it has faded, because doing that slowly costs a layout every frame. */
+    transition:
+        opacity 260ms ease,
+        left 0s 260ms,
+        top 0s 260ms,
+        width 0s 260ms,
+        height 0s 260ms;
 }
 
 /* On wide screens it floats in the room, next to the sidebar if that is open. */

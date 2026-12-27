@@ -11,7 +11,7 @@ const links = [
 </script>
 
 <template>
-    <div class="flex h-full flex-col overflow-y-auto no-scrollbar p-6 pr-12 @2xl:px-10 @2xl:py-8 @2xl:pr-14 @4xl:p-12 @4xl:pr-20">
+    <div class="flex h-full flex-col overflow-y-auto overscroll-contain no-scrollbar p-6 pr-12 @2xl:px-10 @2xl:py-8 @2xl:pr-14 @4xl:p-12 @4xl:pr-20">
         <h2 class="text-4xl font-semibold tracking-tight text-white @4xl:text-5xl">Where I’ve worked</h2>
         <div class="my-auto grid gap-8 py-6 @xl:grid-cols-[12.5rem_1fr] @4xl:grid-cols-[17rem_1fr] @4xl:gap-14">
             <div class="flex flex-col" role="tablist" aria-label="Employers" aria-orientation="vertical">
