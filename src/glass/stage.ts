@@ -176,6 +176,7 @@ export class GlassStage {
         this.options.onReady();
         this.invalidate();
         this.room.load(later).then(() => this.invalidate(), () => {});
+        if (!this.options.still) this.room.loadDepth().then(() => this.invalidate());
     }
 
     /** The worlds on the coffee table load only when the home page wants them. */
@@ -276,8 +277,11 @@ export class GlassStage {
             if (this.placePane(pane, now, ease(8))) moving = true;
         }
         if (!options.still) {
-            this.room.mesh.position.x = -pointer.x * 11;
-            this.room.mesh.position.y = pointer.y * 8;
+            // The visitor's head moves with the pointer: the walls barely shift,
+            // the table slides past them.
+            this.room.mesh.position.x = -pointer.x * 5;
+            this.room.mesh.position.y = pointer.y * 3;
+            this.room.lean(-pointer.x * 0.022, pointer.y * 0.012);
         }
         const { width, height } = this;
         const worlds = this.table;

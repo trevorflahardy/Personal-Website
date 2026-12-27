@@ -25,7 +25,7 @@ The large panels (sidebar, main panel, footer) are real three.js glass. `src/gla
 
 ## 1. The Orb Principle (non-negotiable)
 
-Glassmorphism only works when there is multi-color depth behind the glass. `backdrop-filter: blur()` smears whatever sits behind. A flat background produces grey fog. This site's background is the **room image** (`/AptNight.png` in `App.vue`) — which naturally provides warm lamp bloom + cool shadow contrast. Never replace the room with a flat color.
+Glassmorphism only works when there is multi-color depth behind the glass. `backdrop-filter: blur()` smears whatever sits behind. A flat background produces grey fog. This site's background is the **room image** (`public/room/`, drawn by `src/glass/room.ts`) — which naturally provides warm lamp bloom + cool shadow contrast. Never replace the room with a flat color.
 
 ## 2. The Three-Tier Recipe
 

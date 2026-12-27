@@ -7,7 +7,7 @@ export function firstScreenImages(route: RouteLocationNormalizedLoaded): string[
 	// Full-bleed pages paint their own world; everything else sits in the room
 	// (see Background.vue, and the bg-apt-* images in index.css).
 	if (!route.meta.fullBleed) {
-		images.push(useTheme().isDark.value ? '/AptNight.png' : '/AptDay.png');
+		images.push(useTheme().isDark.value ? '/room/night.webp' : '/room/day.webp');
 	}
 	return images;
 }
