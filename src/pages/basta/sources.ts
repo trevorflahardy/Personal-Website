@@ -38,7 +38,7 @@ export const sources: Source[] = [
             step("then fry in the butter until golden on both sides.", "Fry in the butter until golden on both sides."),
             { text: "that’s it!! link in bio for my pan. comment PANCAKE and I’ll send you my ebook #sunday #blessed #pancaketok" },
         ],
-        how: "Two readers go over a post: Apple’s AI model, which runs on the iPhone itself, and a set of rules I wrote. The rules copy amounts word for word, so when they find everything the AI did, Basta goes with the rules.",
+        how: "Apple’s AI reads the post, right on the iPhone, and so does a set of rules I wrote. Whichever finds more of the ingredients wins. If it’s a tie, my rules do, because they copy the amounts word for word.",
     },
     {
         id: "page",

@@ -65,13 +65,13 @@ p, h3, ul { margin: 0; padding: 0; }
 .understood button { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; padding: 0 1rem; border-radius: 99px; background: var(--butter); color: var(--ink); cursor: pointer; }
 .understood i { font-size: 0.65rem; }
 ul { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.6rem 1.1rem; list-style: none; }
-li { border-radius: 16px; background: var(--paper); transition: transform 500ms cubic-bezier(0.2, 1.2, 0.4, 1); }
+li { border-radius: 16px; background: var(--paper); }
 li > * { transition: opacity 400ms ease; }
-li.out { transform: scale(0.94); }
-li.out > * { opacity: 0.16; }
+li.out > * { opacity: 0.4; }
+li.out > img { opacity: 0.16; }
 img { display: block; width: 100%; height: auto; border-radius: 16px; }
 h3 { margin-top: 0.7rem; font-size: 1.1rem; font-weight: 600; line-height: 1.25; }
 li p { color: var(--soft); font-size: 1rem; }
 @media (max-width: 760px) { ul { grid-template-columns: 1fr 1fr; } }
-@media (prefers-reduced-motion: reduce) { li, li > * { transition: none; } }
+@media (prefers-reduced-motion: reduce) { li > * { transition: none; } }
 </style>

@@ -73,7 +73,7 @@ const messy = useTemplateRef<InstanceType<typeof MessyPage>>('messy');
             <i data-noodle="left" class="a" /><i data-noodle="down" class="b" /><i data-noodle="down" class="c" />
             <div class="words">
                 <h2>and dinner is decided<em>.</em></h2>
-                <p>Open Basta and it suggests something to cook right now, from the recipes you’ve saved, and tells you why. Try a few moments.</p>
+                <p>Open Basta and it suggests something to cook right now, from the recipes you’ve saved, and tells you why. Pick a moment to see.</p>
             </div>
             <DinnerDemo />
         </section>
@@ -91,8 +91,8 @@ const messy = useTemplateRef<InstanceType<typeof MessyPage>>('messy');
             <div class="story">
                 <h2>Where it is now</h2>
                 <p>It runs on my own iPhone. A small group of testers comes next, then the App Store.</p>
-                <p>I’m writing it in Swift and SwiftUI. It also has widgets, works with Siri, and fills the whole screen when you open an iPhone Duo.</p>
-                <p class="links"><a href="/basta/">Get help with Basta</a><a href="/basta/privacy/">Read the privacy policy</a></p>
+                <p>I’m writing it in Swift and SwiftUI. It also has widgets and works with Siri.</p>
+                <p class="links"><a href="/basta/">Visit the support page</a><a href="/basta/privacy/">Read the privacy policy</a></p>
             </div>
         </footer>
     </article>
@@ -188,7 +188,7 @@ i[data-noodle] { position: absolute; width: 0; height: 0; }
 .cooking .b { left: 25%; }
 .finding .a { left: 40%; }
 .finding .b { top: 34%; left: 97%; }
-.shop .a { --go: down; left: 95.5%; }
+.shop .a { --go: down; left: 97%; }
 .shop .b { left: 97%; }
 .dinner .a { left: 72%; }
 .dinner .b { left: 57%; }
