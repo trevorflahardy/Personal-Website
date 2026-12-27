@@ -1,6 +1,6 @@
 ---
 name: page-home
-description: Design thesis and rules for the home page, a tiny living town on the room's coffee table. Use when editing src/pages/home, src/worlds, public/worlds or tools/table-worlds.
+description: Design thesis and rules for the home page, a tiny living town on the room's coffee table. and the windows around the visitor that show projects and jobs. Use when editing src/pages/home, src/worlds, public/worlds, public/windows, tools/table-worlds or tools/project-windows.
 ---
 
 # Home page: a town on the coffee table
@@ -38,6 +38,18 @@ The visitor is sitting in the room. As they scroll they stand up and look down o
 | `weather.ts` | Clouds, rain, birds (Trev does not want a rainbow) |
 | `world.ts` with `garage.ts`, `gym.ts`, `court.ts` | The three stops |
 | `room.ts` | The room and table in 3D, from the two photos |
+
+## Projects and jobs: windows around you
+
+After the court the visitor sits back down, the room gets darker (`roomLight` in `src/glass/registry.ts`), and windows fill it. There is no main window at these stops. Everything is in `src/pages/home/windows/`.
+
+- **`ProjectRing.vue`** hangs the project pages on a circle around the visitor. The intro film has Baro on the left and Rootline on the right, so the first and last entries around the front one in `projects.ts` stay in that order. The windows are flat pictures in CSS 3D. Glass can't bend page elements, so keep glass labels off the pictures.
+- **`JobStack.vue`** stacks glass panes back through time. `data-glass-back` says how many places back a pane is, so the front one hides the others.
+- **`portal.ts` and `WindowPortal.vue`** open a project: its window grows until it fills the view and the real page takes over. Going back, by any route, plays it in reverse and lands on the same window. The portal is in `App.vue`, because it outlives both pages.
+- **`surrounded`** in `state.ts` tells the sidebar to make room.
+- With reduced motion, everything changes without moving. Arrow keys turn the ring and the stack.
+
+The pictures in `public/windows/` are real screenshots, wide and upright, light and dark. After a visible change to the top of a project page, take them again with `tools/project-windows/capture.mjs <slug>`. A new project needs its pictures and an entry in `projects.ts`.
 
 ## Changing a model
 

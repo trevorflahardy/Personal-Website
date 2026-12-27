@@ -16,8 +16,8 @@ src/pages/home/
   Home.vue             # thin: lays out the window and picks a panel per stop
   HelloPanel.vue
   WorldPanel.vue
-  ProjectsPanel.vue
-  WorkPanel.vue
+  windows/ProjectRing.vue
+  windows/JobStack.vue
   work-data.ts         # content, kept out of the components
   info.ts              # router name, metadata
 

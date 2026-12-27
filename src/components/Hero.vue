@@ -6,6 +6,7 @@ import { useSidebar } from "@/composables/useSidebar";
 import { useScrollProgress } from "@/composables/useScrollProgress";
 import { glassMode } from "@/glass/registry";
 import { atTable } from "@/worlds/state";
+import { surrounded } from "@/pages/home/windows/state";
 
 interface VanillaTiltElement extends HTMLElement {
 	vanillaTilt?: { destroy(): void };
@@ -25,8 +26,9 @@ const isFullBleed = computed(() => Boolean(route.meta?.fullBleed));
 // Open pages keep the room, sidebar and footer but bring their own panels.
 const isOpen = computed(() => Boolean(route.meta?.open));
 const isBare = computed(() => isFullBleed.value || isOpen.value);
-// The sidebar also steps out of the way while a world is on the table.
-const hidesSidebar = computed(() => isCollapsed.value || isFullBleed.value || atTable.value);
+// The home page needs the whole room for a world on the table, or for windows all around.
+const needsRoom = computed(() => atTable.value || surrounded.value);
+const hidesSidebar = computed(() => isCollapsed.value || isFullBleed.value || needsRoom.value);
 
 // Hairline read-progress indicator across the top of the glass shell.
 const { progress, recompute } = useScrollProgress();
@@ -95,7 +97,7 @@ const exitFullBleed = () => {
 			ref="mainContent"
 			v-glass-pane="{ radius: 24 }"
 			class="page-shell w-full h-full relative overflow-y-scroll no-scrollbar transform-gpu"
-			:class="isBare ? 'page-shell--bleed' : ''"
+			:class="[isBare ? 'page-shell--bleed' : '', isOpen ? 'page-shell--open' : '']"
 			:data-glass-off="isOpen ? '' : undefined"
 			data-tilt data-tilt-max="0.5" style="transform-style: preserve-3d; transform: perspective(1000px)">
 
@@ -109,7 +111,7 @@ const exitFullBleed = () => {
 			<!-- Sidebar collapse toggle — pinned top-right so it never collides
 			     with page-level headers that start at top-left. -->
 			<button type="button" @click="toggle()"
-				v-show="!isFullBleed && !atTable"
+				v-show="!isFullBleed && !needsRoom"
 				class="shell-toggle hidden xl:flex absolute z-30 top-4 right-4 h-8 w-8 items-center justify-center rounded-xl
 				       glass-thin bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20
 				       transition-all duration-300 ease-in-out cursor-pointer group"
@@ -162,6 +164,18 @@ const exitFullBleed = () => {
 	--sidebar-w: 256px;
 	/* What the sidebar takes from the window's left side. */
 	--window-inset: 0px;
+	/* The space beside the shell. */
+	--bleed: 1rem;
+}
+
+.shell--open .shell-menu {
+	padding-inline: var(--bleed);
+}
+
+@media (min-width: 640px) {
+	.shell {
+		--bleed: var(--shell-x);
+	}
 }
 
 @media (min-width: 1280px) {
@@ -190,13 +204,14 @@ const exitFullBleed = () => {
 		height: var(--window-h);
 	}
 	.shell--open .shell-menu {
-		left: calc(var(--window-x) - var(--shell-x));
+		left: var(--window-x);
 		top: calc(var(--window-y) - var(--shell-y));
+		padding-inline: 0;
 		width: auto;
 		height: var(--window-h);
 	}
 	.shell--open .shell-toggle {
-		right: calc(var(--window-x) - var(--shell-x) + 1rem);
+		right: calc(var(--window-x) + 1rem);
 		top: calc(var(--window-y) - var(--shell-y) + 1rem);
 	}
 	.shell--open {
@@ -214,6 +229,14 @@ const exitFullBleed = () => {
 .page-shell--bleed {
 	border-radius: 0;
 	outline-color: transparent;
+}
+
+/* An open page reaches the sides of the screen. Its content stays inside the
+   shell, and anything that hangs over the edge is not cut off. */
+.page-shell--open {
+	flex: none;
+	width: calc(100% + 2 * var(--bleed));
+	margin-inline: calc(-1 * var(--bleed));
 }
 
 /* Return-to-site pill.  Fixed-position on the shell (which is 100vw/vh in
@@ -266,6 +289,7 @@ html:not(.dark) .return-pill {
 /* Open pages use sticky panels, and a transform here would break them. */
 .page-swap__content--open {
 	height: 100%;
+	padding-inline: var(--bleed);
 	will-change: auto;
 }
 /* A lasting filter or opacity layer here would redraw the whole page, 3D scene

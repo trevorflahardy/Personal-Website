@@ -1,17 +1,42 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from "vue";
-import { glassMode } from "@/glass/registry";
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
+import { glassMode, roomLight } from "@/glass/registry";
 import { atTable, table } from "@/worlds/state";
 import { stops, worldCopy } from "./stops";
 import { useStops } from "./useStops";
 import HelloPanel from "./HelloPanel.vue";
-import ProjectsPanel from "./ProjectsPanel.vue";
-import WorkPanel from "./WorkPanel.vue";
 import WorldPanel from "./WorldPanel.vue";
+import JobStack from "./windows/JobStack.vue";
+import ProjectRing from "./windows/ProjectRing.vue";
+import { comingBackTo } from "./windows/portal";
+import { surrounded } from "./windows/state";
 
-const { current, stop, trackHeight, turning, go } = useStops();
+const startAt = comingBackTo() < 0 ? 0 : stops.findIndex((item) => item.id === "projects");
+const { current, stop, trackHeight, turning, go } = useStops(startAt);
+
+// Projects and jobs have no window of their own. They fill the room instead,
+// which goes darker behind them.
+watch(
+    () => stop.value.id === "projects" || stop.value.id === "work",
+    (now) => {
+        surrounded.value = now;
+        roomLight.dim = now ? 0.42 : 0;
+        table.wake();
+    },
+    { immediate: true },
+);
+onBeforeUnmount(() => {
+    surrounded.value = false;
+    roomLight.dim = 0;
+});
 
 const copy = computed(() => (stop.value.world ? worldCopy[stop.value.world] : null));
+
+/** The glass thins out along with the words on it. */
+const meltGlass = (el: Element) => {
+    el.querySelectorAll<HTMLElement>("[data-glass-pane]").forEach((pane) => (pane.dataset.glassOff = ""));
+    table.wake();
+};
 
 // Drag anywhere over the table to turn the world. It springs back on release.
 const surface = useTemplateRef<HTMLElement>("surface");
@@ -57,16 +82,25 @@ const onUp = () => {
                 @pointerdown="onDown" @pointerup="onUp" @pointercancel="onUp" />
 
             <!-- One window for the whole page. It moves aside for the table. -->
-            <section v-glass-pane class="window" :data-glass-off="turning ? '' : undefined" :class="{ 'window--aside': atTable, 'window--away': turning, 'glass-thick': glassMode === 'css' }">
+            <section v-glass-pane class="window" :data-glass-off="turning || surrounded ? '' : undefined" :inert="surrounded" :class="{ 'window--aside': atTable, 'window--away': turning || surrounded, 'glass-thick': glassMode === 'css' }">
                 <Transition name="swap" mode="out-in">
                     <HelloPanel v-if="stop.id === 'hello'" @start="go(1)" />
                     <WorldPanel v-else-if="copy" :key="stop.id" :copy="copy" />
-                    <ProjectsPanel v-else-if="stop.id === 'projects'" />
-                    <WorkPanel v-else />
                 </Transition>
             </section>
 
-            <nav class="stops" :class="{ 'stops--table': atTable }" aria-label="Sections">
+            <!-- WebGL rooms turn down their own lights. -->
+            <Teleport v-if="glassMode === 'css'" to="main" defer>
+                <div class="dusk" :class="{ 'dusk--on': surrounded }" aria-hidden="true" />
+            </Teleport>
+            <div class="around">
+                <Transition name="arrive" mode="out-in" @before-leave="meltGlass">
+                    <ProjectRing v-if="stop.id === 'projects'" />
+                    <JobStack v-else-if="stop.id === 'work'" />
+                </Transition>
+            </div>
+
+            <nav class="stops" :class="{ 'stops--table': atTable || surrounded }" aria-label="Sections">
                 <button v-for="(item, i) in stops" :key="item.id" type="button" class="stop"
                     :aria-current="i === current ? 'step' : undefined" @click="go(i)">
                     <span class="stop-name">{{ item.name }}</span>
@@ -83,7 +117,8 @@ const onUp = () => {
     top: 0;
     /* The scroller fills the space above the footer. */
     height: calc(100% / v-bind("1 + (stops.length - 1) * 1.5"));
-    overflow: hidden;
+    /* Windows around the visitor reach the sides of the screen. */
+    overflow: visible clip;
 }
 
 .surface {
@@ -142,6 +177,35 @@ html:not(.dark) .still-night {
         top 0s 260ms,
         width 0s 260ms,
         height 0s 260ms;
+}
+
+/* The whole room, for windows that hang around the visitor. */
+.around {
+    position: absolute;
+    inset: 0 calc(-1 * var(--bleed));
+    overflow: clip;
+    /* Its own layers stay below the stop menu. */
+    isolation: isolate;
+    container-type: size;
+    pointer-events: none;
+}
+
+.around > * {
+    pointer-events: auto;
+}
+
+.dusk {
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    background: #000;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 600ms ease;
+}
+
+.dusk--on {
+    opacity: 0.42;
 }
 
 /* On wide screens it floats in the room, next to the sidebar if that is open. */
@@ -206,6 +270,7 @@ html:not(.dark) .still-night {
     height: 7px;
     border-radius: 99px;
     background: currentColor;
+    box-shadow: 0 0 5px rgb(0 0 0 / 0.4);
     opacity: 0.55;
     transition: height 300ms ease, opacity 300ms ease;
 }
@@ -228,6 +293,25 @@ html:not(.dark) .still-night {
     opacity: 0;
 }
 
+.arrive-enter-active {
+    transition: opacity 520ms ease, transform 900ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.arrive-leave-active {
+    transition: opacity 220ms ease, transform 260ms ease-in;
+}
+
+/* Windows come forward out of the room, and go back into it. */
+.arrive-enter-from {
+    opacity: 0;
+    transform: scale(0.86);
+}
+
+.arrive-leave-to {
+    opacity: 0;
+    transform: scale(0.95);
+}
+
 @media (max-width: 640px) {
     /* Drops the picture's title below the window. */
     .still img {
@@ -246,7 +330,10 @@ html:not(.dark) .still-night {
 @media (prefers-reduced-motion: reduce) {
     .window,
     .swap-enter-active,
-    .swap-leave-active {
+    .swap-leave-active,
+    .arrive-enter-active,
+    .arrive-leave-active,
+    .dusk {
         transition: none;
     }
 }

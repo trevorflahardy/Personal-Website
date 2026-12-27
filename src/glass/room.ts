@@ -54,6 +54,7 @@ const fragmentShader = /* glsl */ `
     uniform sampler2D day;
     uniform sampler2D night;
     uniform float mixNight;
+    uniform float dim;
     uniform vec2 cover;
     uniform sampler2D nearness;
     uniform vec2 lean;
@@ -104,6 +105,7 @@ const fragmentShader = /* glsl */ `
         vec3 nightEdge = color * 0.45;
         float v = smoothstep(mix(0.6, 0.52, mixNight), 1.0, r);
         color = mix(color, mix(dayEdge, nightEdge, mixNight), v);
+        color *= 1.0 - dim;
 
         gl_FragColor = vec4(color, 1.0);
         #include <colorspace_fragment>
@@ -134,6 +136,7 @@ export class Room {
                     day: { value: blank },
                     night: { value: blank },
                     mixNight: { value: 0 },
+                    dim: { value: 0 },
                     cover: { value: new Vector2(1, 1) },
                     nearness: { value: far },
                     lean: { value: new Vector2(0, 0) },

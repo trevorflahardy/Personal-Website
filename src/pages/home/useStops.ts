@@ -17,10 +17,10 @@ const EASE = 0.28;
  * Turns the scroll position into a place along the stops, settles on the
  * nearest one, and tells the coffee table about it.
  */
-export function useStops() {
-    const current = ref(0);
+export function useStops(startAt = 0) {
+    const current = ref(startAt);
     /** The stop that is in view. It trails `current`, because the camera takes longer than the wheel. */
-    const shown = ref(0);
+    const shown = ref(startAt);
     /** True while the camera is on its way to another stop. */
     const turning = ref(false);
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -140,6 +140,8 @@ export function useStops() {
             if (next !== from || heading === null) go(next, 1.25);
         });
         openTable();
+        // Someone coming back from a project starts where they left.
+        if (startAt) scroller.scrollTop = startAt * stride();
         measure();
         fly(scrolled());
     });

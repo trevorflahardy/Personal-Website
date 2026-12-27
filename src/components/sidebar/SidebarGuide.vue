@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { shallowRef, onMounted, onBeforeUnmount } from "vue";
 import { useRoute } from "vue-router";
+import { surrounded } from "@/pages/home/windows/state";
+import { atTable } from "@/worlds/state";
 import { useSidebarGuide } from "@/composables/useSidebarGuide";
 
 const { showGuide, dismiss } = useSidebarGuide();
@@ -45,7 +47,7 @@ function handleDismiss() {
 <template>
     <Teleport to="body">
         <Transition name="guide">
-            <div v-if="visible && showGuide && !route.meta.fullBleed" class="sg-wrap" :class="{ 'sg-wrap--leaving': leaving }" aria-live="polite">
+            <div v-if="visible && showGuide && !route.meta.fullBleed && !atTable && !surrounded" class="sg-wrap" :class="{ 'sg-wrap--leaving': leaving }" aria-live="polite">
                 <!-- Backdrop pulse rings — centered on the tooltip -->
                 <span class="sg-ring sg-ring--1" aria-hidden="true" />
                 <span class="sg-ring sg-ring--2" aria-hidden="true" />
