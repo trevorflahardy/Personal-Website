@@ -57,8 +57,8 @@ The pictures in `public/windows/` are real screenshots, wide and upright, light 
 
 ## Changing a model
 
-- Stops and roofs are built in Blender: `cd tools/table-worlds && python3 garage.py <out folder> --preview` (needs `pip install bpy`), then `gltf-transform optimize in.glb out.glb --compress meshopt --join false --flatten false`. Code finds parts by name, so keep the names.
-- Homes, shops and pools are `homes.py` and the small cars are `cars.py`. Run both with the cache folder as their output, then run `town.mjs`, which paints and places them.
+- Stops and roofs are built in Blender: `cd tools/table-worlds && python3 garage.py <out folder> --preview` (needs `pip install bpy`), then `gltf-transform optimize in.glb out.glb --compress meshopt --join false --flatten false --palette false`. Code finds parts by name, so keep the names.
+- Homes, shops and pools are `homes.py` and the small cars are `cars.py`. The car in the garage is `c63.py`, a W204 C63 AMG Edition 507 in white, which `garage.py` places. Run `homes.py` and `cars.py` with the cache folder as their output, then run `town.mjs`, which paints and places them.
 - Everything else in town, and the people, come from Polyfork's free models. Edit `PLACED` in `town.mjs` to move things, add `:white`, `:blue`, `:yellow` or `:sage` to a home's name to paint it, and list new gardens in `YARDS` so that the ground there is flat. Keep `public/worlds/CREDITS.txt`.
 - Which car drives or parks where, and its colour, is in `TRAFFIC` and `PARKED` in `town.ts`.
 
