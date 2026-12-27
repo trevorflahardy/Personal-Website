@@ -21,7 +21,10 @@ The visitor is sitting in the room. As they scroll they stand up and look down o
 - **Nothing gets ready while the camera moves.** `load()` in `table.ts` prepares everything in small steps while the visitor reads, and `warm.ts` sends it to the graphics card. Anything added later must be in the scene before `warmUp` runs.
 - **Few draw calls.** `weld.ts` joins the pieces of a model, and `town.ts` leaves out what is off screen. On phones the town has fewer pixels, a smaller shadow map and a cheaper blur (`LITE`).
 - **The camera flies at its own pace.** `useStops.ts` follows the scroll position but limits the speed, slowest on the way up from the chair, so the whole island is in view before the first stop. Windows and camera both read `table.progress`, never the scroll position.
+- **Windows leave to the sides, they never fade.** `windows/slide.ts` turns the camera's place into how far out they are: the first window goes right, the sidebar and the small windows go left. A window changes its words and size only while it is off the screen. On a trip past several stops, the ones in between keep their window away. `onTour` is true as soon as the first window starts to leave.
 - **One swipe, one stop** on touch screens (`swipe.ts`). A long panel under the finger scrolls first. Buttons to hold need `data-hold`. `touch-action` keeps the browser from scrolling as well, so new scrolling panels need `overscroll-contain`.
+- **Every label does something** when it is clicked, tapped or chosen with the keyboard. `play()` in `world.ts` asks for it by its words, so a new label needs a case in its world's `act` and an entry in `labels` in `stops.ts`. `pastimes` lists what happens by itself after about 7 quiet seconds.
+- **Nobody slides.** Anyone who walks uses `Feet`.
 - **The near side stays low**, so nothing stands between the camera and a stop.
 - **Words are solid 3D**, white Inter Display with a thin edge and a soft shadow behind, and turn to face the camera. No chunky outlines or rounded fonts. SF Pro's licence does not allow it here. One callout is lit at a time.
 - **The window floats in the room** on wide screens. Its place is `--window-x`, `-y`, `-w` and `-h` in `src/index.css`, which the intro film's last frame must match. Panels inside it use container sizes (`@2xl:`), not screen sizes.
@@ -34,7 +37,9 @@ The visitor is sitting in the room. As they scroll they stand up and look down o
 | `table.ts` | Camera flight, light, drawing |
 | `map.ts` | Roads, shore, creek and where the stops are. Shared with `town.mjs`, so plain data and maths only |
 | `town.ts` | Houses, boats, traffic, parked cars, walkers, street and pool light |
-| `match.ts` | Pickleball rules, ball flight and who runs where. `court.ts` poses the players from it, and `scoreboard.ts` shows it |
+| `match.ts` | Pickleball rules, ball flight and who runs where. `court.ts` shows it, with `scoreboard.ts` |
+| `athlete.ts`, `strokes.ts`, `feet.ts` | How players move: the strokes come from tracked footage (`tools/table-worlds/strokes.md`), and feet stay planted until they step |
+| `stroll.ts` | Walks a person along a route to do a job, used by the gym and the garage |
 | `weather.ts` | Clouds, rain, birds (Trev does not want a rainbow) |
 | `world.ts` with `garage.ts`, `gym.ts`, `court.ts` | The three stops |
 | `room.ts` | The room and table in 3D, from the two photos |
@@ -46,7 +51,6 @@ After the court the visitor sits back down, the room gets darker (`roomLight` in
 - **`ProjectRing.vue`** hangs the project pages on a circle around the visitor. The intro film has Baro on the left and Rootline on the right, so the first and last entries around the front one in `projects.ts` stay in that order. The windows are flat pictures in CSS 3D. Glass can't bend page elements, so keep glass labels off the pictures.
 - **`JobStack.vue`** stacks glass panes back through time. `data-glass-back` says how many places back a pane is, so the front one hides the others.
 - **`portal.ts` and `WindowPortal.vue`** open a project: its window grows until it fills the view and the real page takes over. Going back, by any route, plays it in reverse and lands on the same window. The portal is in `App.vue`, because it outlives both pages.
-- **`surrounded`** in `state.ts` tells the sidebar to make room.
 - With reduced motion, everything changes without moving. Arrow keys turn the ring and the stack.
 
 The pictures in `public/windows/` are real screenshots, wide and upright, light and dark. After a visible change to the top of a project page, take them again with `tools/project-windows/capture.mjs <slug>`. A new project needs its pictures and an entry in `projects.ts`.

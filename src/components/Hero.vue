@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { computed, useTemplateRef, watch, onMounted, nextTick } from "vue";
+import { computed, useTemplateRef, watch, onBeforeUnmount, onMounted, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Sidebar from "./sidebar/Sidebar.vue";
 import { useSidebar } from "@/composables/useSidebar";
 import { useScrollProgress } from "@/composables/useScrollProgress";
 import { glassMode } from "@/glass/registry";
-import { atTable } from "@/worlds/state";
-import { surrounded } from "@/pages/home/windows/state";
+import { onSlide, onTour } from "@/pages/home/windows/slide";
 
 interface VanillaTiltElement extends HTMLElement {
 	vanillaTilt?: { destroy(): void };
@@ -26,9 +25,25 @@ const isFullBleed = computed(() => Boolean(route.meta?.fullBleed));
 // Open pages keep the room, sidebar and footer but bring their own panels.
 const isOpen = computed(() => Boolean(route.meta?.open));
 const isBare = computed(() => isFullBleed.value || isOpen.value);
-// The home page needs the whole room for a world on the table, or for windows all around.
-const needsRoom = computed(() => atTable.value || surrounded.value);
-const hidesSidebar = computed(() => isCollapsed.value || isFullBleed.value || needsRoom.value);
+const hidesSidebar = computed(() => isCollapsed.value || isFullBleed.value);
+
+// The home page needs the whole room for the worlds and the windows all around,
+// so there the sidebar goes off to the left when the visitor leaves the first window.
+const sidebar = useTemplateRef<HTMLElement>("sidebar");
+let stopSliding = () => {};
+const slideSidebar = (out: number, stop: number) => {
+	const style = sidebar.value!.style;
+	const gone = stop > 0 ? 1 : out;
+	// A page that fills the screen has no sidebar to bring back.
+	if (gone === 0 && isFullBleed.value) return;
+	style.transform = gone > 0 ? `translateX(calc(${-gone} * (100% + var(--window-x) + 2rem)))` : "";
+	style.visibility = gone === 1 ? "hidden" : "";
+};
+onMounted(() => (stopSliding = onSlide(slideSidebar)));
+onBeforeUnmount(() => stopSliding());
+watch(isFullBleed, (bleed) => {
+	if (!bleed && !onTour.value) slideSidebar(0, 0);
+});
 
 // Hairline read-progress indicator across the top of the glass shell.
 const { progress, recompute } = useScrollProgress();
@@ -85,7 +100,7 @@ const exitFullBleed = () => {
 		]">
 
 		<!-- Desktop sidebar — hidden entirely in full-bleed mode. -->
-		<div class="shell-sidebar hidden xl:flex h-full shrink-0 transition-all duration-500 ease-in-out overflow-hidden"
+		<div ref="sidebar" class="shell-sidebar hidden xl:flex h-full shrink-0 transition-[width,opacity] duration-500 ease-in-out overflow-hidden"
 			:class="hidesSidebar ? 'w-0 opacity-0' : 'w-(--sidebar-w) opacity-100'">
 			<Sidebar />
 		</div>
@@ -111,7 +126,7 @@ const exitFullBleed = () => {
 			<!-- Sidebar collapse toggle — pinned top-right so it never collides
 			     with page-level headers that start at top-left. -->
 			<button type="button" @click="toggle()"
-				v-show="!isFullBleed && !needsRoom"
+				v-show="!isFullBleed && !onTour"
 				class="shell-toggle hidden xl:flex absolute z-30 top-4 right-4 h-8 w-8 items-center justify-center rounded-xl
 				       glass-thin bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20
 				       transition-all duration-300 ease-in-out cursor-pointer group"

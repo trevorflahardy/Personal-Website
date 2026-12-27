@@ -30,7 +30,7 @@ import { breath, warmUp } from "./warm";
 import { Gym } from "./gym";
 import { DEPTH, PLACES, PLOT_LIFT } from "./map";
 import { PHOTO, RoomModel, TABLE } from "./room";
-import { table, WORLD_KEYS, type WorldKey } from "./state";
+import { onLabel, table, WORLD_KEYS, type WorldKey } from "./state";
 import { Town } from "./town";
 import { Weather } from "./weather";
 import type { World } from "./world";
@@ -102,6 +102,7 @@ export class Table {
     private detail = 0;
     private step = 0;
     private readonly size = new Vector2();
+    private readonly screen = new Vector2();
 
     constructor(
         private readonly renderer: WebGLRenderer,
@@ -368,14 +369,35 @@ export class Table {
         this.cursorMoved = true;
     }
 
+    /** Lights up the label under the cursor, and does what a clicked one says. */
     private pick() {
-        if (!this.cursorMoved) return;
+        const { tap, ask } = table;
+        if (!this.cursorMoved && !tap && !ask) return;
         this.cursorMoved = false;
-        const world = this.worlds[WORLD_KEYS[Math.round(this.progress) - 1]];
-        if (!world?.root.visible) return;
-        this.raycaster.setFromCamera(this.cursor, this.camera);
+        table.tap = table.ask = null;
+        const stop = Math.round(this.progress);
+        const world = Math.abs(this.progress - stop) < 0.1 ? this.worlds[WORLD_KEYS[stop - 1]] : undefined;
+        if (!world?.root.visible) {
+            onLabel.value = false;
+            return;
+        }
+        if (!LITE) {
+            world.hovered = this.find(world, this.cursor);
+            onLabel.value = world.hovered !== null;
+        }
+        const chosen = tap ? this.find(world, this.cursor.set(tap.x, -tap.y))?.spec.text : ask;
+        if (chosen && !this.still) world.play(chosen);
+    }
+
+    /** The label at a point, or the one for the thing at that point. */
+    private find(world: World, at: Vector2) {
+        const { width, height } = this.renderer.getSize(this.screen);
+        const [x, y] = [((at.x + 1) / 2) * width, ((1 - at.y) / 2) * height];
+        const words = world.calloutNear(this.camera, x, y, width, height, LITE ? 26 : 12);
+        if (words) return words;
+        this.raycaster.setFromCamera(at, this.camera);
         const hit = this.raycaster.intersectObject(world.root, true)[0];
-        world.hovered = hit ? world.calloutFor(hit.object) : null;
+        return hit ? world.calloutFor(hit.object) : null;
     }
 
     dispose() {

@@ -4,6 +4,7 @@ import Snap from "lenis/snap";
 import { atTable, closeTable, openTable, table } from "@/worlds/state";
 import { stops } from "./stops";
 import { onSwipe } from "./swipe";
+import { onTour, Slide, slideTo } from "./windows/slide";
 
 /** Scroll distance between two stops, in screens. */
 const STRIDE = 1.5;
@@ -21,8 +22,9 @@ export function useStops(startAt = 0) {
     const current = ref(startAt);
     /** The stop that is in view. It trails `current`, because the camera takes longer than the wheel. */
     const shown = ref(startAt);
-    /** True while the camera is on its way to another stop. */
+    /** Without motion the window hides on the way to another stop, instead of sliding off. */
     const turning = ref(false);
+    const slide = new Slide();
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const trackHeight = `${(1 + (stops.length - 1) * STRIDE) * 100}%`;
 
@@ -59,14 +61,18 @@ export function useStops(startAt = 0) {
     };
 
     /** Puts the camera and the windows at a place along the stops. */
-    const fly = (p: number) => {
+    const fly = (p: number, dt = 0) => {
         table.progress = p;
         shown.value = Math.min(stops.length - 1, Math.round(p));
-        // The window clears off while the camera flies, and comes back smaller
-        // beside each world. It changes size while nobody can see it.
-        turning.value = p > 0.2 && p < 3.8 && Math.abs(p - Math.round(p)) > 0.2;
-        // It turns back into the big window a little early, to be ready on arrival.
-        atTable.value = p > 0.2 && p < 3.6;
+        // The window goes off to the side while the camera flies, and comes back
+        // smaller beside each world. It changes size while nobody can see it.
+        atTable.value = stops[shown.value].world !== undefined;
+        const empty = shown.value > 0 && !atTable.value;
+        if (reduced) {
+            turning.value = Math.abs(p - Math.round(p)) > 0.2;
+            slideTo(turning.value || empty ? 1 : 0, shown.value);
+        } else slide.move(p, Math.round(scrolled()), dt, empty);
+        onTour.value = p > 0.03;
         table.wake();
     };
 
@@ -76,13 +82,13 @@ export function useStops(startAt = 0) {
         last = time;
         const p = table.progress;
         const left = scrolled() - p;
-        if (Math.abs(left) < 0.0003 && Math.abs(speed) < 0.001) return;
+        if (Math.abs(left) < 0.0003 && Math.abs(speed) < 0.001 && !slide.busy) return;
         // Longer trips go faster, so the last stop is never far away.
         const top = (p < 1 ? RISE : HOP) * Math.max(1, Math.abs(left));
         const wanted = Math.max(-top, Math.min(top, left / EASE));
         speed += (wanted - speed) * (1 - Math.exp(-dt / (EASE / 4)));
         const step = speed * dt;
-        fly(Math.abs(step) > Math.abs(left) ? p + left : p + step);
+        fly(Math.abs(step) > Math.abs(left) ? p + left : p + step, dt);
     };
 
     /** On touch screens the page never stays between two stops. */
@@ -155,6 +161,8 @@ export function useStops(startAt = 0) {
         snap?.destroy();
         lenis?.destroy();
         closeTable();
+        onTour.value = false;
+        slideTo(0, 0);
     });
 
     return { current, stop: computed(() => stops[shown.value]), trackHeight, turning, go };

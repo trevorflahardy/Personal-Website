@@ -57,7 +57,7 @@ const NAMES: [CharSet, string][] = [
     [WORD, 'letter, digit, _'], [invert(WORD), 'not \\w'], [SPACE, 'space'], [invert(SPACE), 'not space'],
     [invert(DIGIT), 'not 0-9'], [invert(NEWLINE), 'anything'], [invert([]), 'anything'],
 ];
-const glyph = (c: number) => ({ 32: 'space', 9: 'tab', 10: 'newline', 13: 'return' }[c] ?? String.fromCodePoint(c));
+const glyph = (c: number) => ({ 32: 'space', 45: 'dash', 46: 'dot', 9: 'tab', 10: 'newline', 13: 'return' }[c] ?? String.fromCodePoint(c));
 
 function describe(set: CharSet): string {
     const key = JSON.stringify(set);

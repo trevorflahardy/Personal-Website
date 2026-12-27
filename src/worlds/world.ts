@@ -1,4 +1,4 @@
-import { Group, Mesh, Vector3, type MeshStandardMaterial, type Object3D } from "three";
+import { Group, Mesh, Vector3, type Camera, type MeshStandardMaterial, type Object3D } from "three";
 import type { Font } from "three/addons/loaders/FontLoader.js";
 import { pop, ramp } from "./ease";
 import { Callout, forget, words, type CalloutSpec } from "./labels";
@@ -31,12 +31,18 @@ export abstract class World {
     protected abstract readonly title: string;
     protected abstract readonly titleAt: [number, number, number];
     protected abstract readonly callouts: CalloutSpec[];
+    /** What happens by itself while nobody asks for anything, in turn. */
+    protected readonly pastimes: string[] = [];
 
     private heading: Mesh | null = null;
     private labels: Callout[] = [];
     private shell: Object3D | null = null;
     /** The callout the cursor is on, if any. */
     hovered: Callout | null = null;
+    private wanted: string | null = null;
+    private quiet = 0;
+    private turn = 0;
+    private pressed = 0;
 
     constructor(readonly model: Group) {
         this.root.add(model);
@@ -85,6 +91,13 @@ export abstract class World {
             this.shell.scale.setScalar(1 - ramp(open, 0.55, 1) * 0.98);
             this.model.visible = open > 0.002;
         }
+        // Left alone for a while, they find something to do.
+        if (dt > 0 && this.pastimes.length) {
+            if (moment.hold || moment.presses !== this.pressed || this.busy || Math.abs(w) > 0.06) this.quiet = 0;
+            this.pressed = moment.presses;
+            this.quiet += dt;
+            if (this.quiet > 7) this.wanted ??= this.pastimes[this.turn++ % this.pastimes.length];
+        }
         // Nobody sees inside while the roof is on.
         const moving = this.model.visible && this.act(moment);
 
@@ -102,9 +115,42 @@ export abstract class World {
         for (const label of this.labels) {
             const target = Math.abs(w) < 0.1 && label === (this.hovered ?? turn) ? 1 : 0;
             label.lit += (target - label.lit) * (1 - Math.exp(-dt * 6));
+            label.tapped = Math.max(0, label.tapped - dt * 2.4);
             label.update(this.root, pop(w, label.spec.from, label.spec.from + 0.08) * away, yaw, pitch, time);
         }
         return moving;
+    }
+
+    /** Does what a label says. */
+    play(text: string) {
+        this.wanted = text;
+        const label = this.labels.find(({ spec }) => spec.text === text);
+        if (label) label.tapped = 1;
+    }
+
+    /** What someone asked for since the last frame, if anything. */
+    protected request() {
+        const { wanted } = this;
+        this.wanted = null;
+        if (wanted) this.quiet = 0;
+        return wanted;
+    }
+
+    /** True while something asked for is still going on. */
+    protected get busy() {
+        return false;
+    }
+
+    /** The callout whose words are within `reach` pixels of a point. */
+    calloutNear(camera: Camera, x: number, y: number, width: number, height: number, reach: number): Callout | null {
+        let best: Callout | null = null;
+        for (const label of this.labels) {
+            const off = label.distance(camera, x, y, width, height);
+            if (off > reach) continue;
+            reach = off;
+            best = label;
+        }
+        return best;
     }
 
     /** The callout whose part contains `node`, for hovering. */

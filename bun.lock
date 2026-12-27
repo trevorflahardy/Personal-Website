@@ -14,7 +14,7 @@
         "@fontsource-variable/newsreader": "^6.0.0",
         "@fontsource-variable/noto-sans": "^6.0.0",
         "@fontsource-variable/onest": "^6.0.0",
-        "@fontsource-variable/overpass": "^6.0.0",
+        "@fontsource-variable/spline-sans-mono": "^6.0.1",
         "@fontsource/commit-mono": "^6.0.0",
         "@fontsource/departure-mono": "^6.0.0",
         "@fontsource/libertinus-serif": "^6.0.0",
@@ -221,7 +221,7 @@
 
     "@fontsource-variable/onest": ["@fontsource-variable/onest@6.0.0", "", {}, "sha512-C6z7s2ppDb5LswVFjhdGD5tfd39xLfPnLLTKo9fG6ZaLdGjPt7CZde/bfDOFJnHNScr9klWuMW0GwN9bodgw6Q=="],
 
-    "@fontsource-variable/overpass": ["@fontsource-variable/overpass@6.0.0", "", {}, "sha512-IL3F5TzR4kLalmqfgcB2APJhZdZW7e8YptV6emyS38l44sRbCh9LTOuy2h7YASABUVcAZD2ZMoesc0fBNnER2Q=="],
+    "@fontsource-variable/spline-sans-mono": ["@fontsource-variable/spline-sans-mono@6.0.1", "", {}, "sha512-UJbWEMOmrYJa3h0aYTyJhmkBd2FVuESf14aGi2XDtECVjuJNKmPADD/UmlWdKrzi7Wbi6GTzOuZIkTPDUPqgJA=="],
 
     "@fontsource/commit-mono": ["@fontsource/commit-mono@6.0.0", "", {}, "sha512-Df2a69CZS0NWTxty6SVwZu5a9uNYCf1zyWapTcnkCOBTE2LI6RyzClT4TPMx20QPOHsUUqGZw7jIY+VxEXIN2Q=="],
 
