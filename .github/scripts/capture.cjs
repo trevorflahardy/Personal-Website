@@ -139,6 +139,8 @@ async function recording(browser, route, theme, { intro = false } = {}) {
   );
   try {
     await page.locator('#main-content').waitFor();
+    // On a first visit the page gets ready behind the loading screen.
+    await page.locator('#boot').waitFor({ state: 'detached' });
     await page.waitForTimeout(4_000);
     if (intro) {
       // The intro film, then the page it hands over to.
