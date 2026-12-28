@@ -111,7 +111,6 @@ async function screenshots(browser, route, size, theme) {
     await settle(page);
     const shoot = async (label) => {
       const image = await page.screenshot({ type: 'jpeg', quality: 72 }).catch((error) => {
-        console.log(`${route} (${size}, ${theme}, ${label}): ${error.message}`);
         throw new Error(`${error.message} (${size}, ${theme}, at ${label})`);
       });
       add(route, { group: `${size}, ${theme}`, label, type: 'image/jpeg', data: image.toString('base64') });
@@ -163,20 +162,20 @@ async function recording(browser, route, theme, { intro = false } = {}) {
   add(route, { group, label: theme, type: 'video/webm', data: data.toString('base64') });
 }
 
-// Each worker has its own browser, since pages in one browser share a renderer
-// for 3D and would slow each other down.
+// Every job gets a fresh browser. Pages in one browser share a renderer for 3D,
+// so a heavy page slows its neighbours and can break the page that comes after it.
 async function runAll(jobs, workers) {
   const { chromium } = require('playwright');
   const queue = [...jobs];
   await Promise.all(
     Array.from({ length: workers }, async () => {
-      const browser = await chromium.launch();
       for (let job = queue.shift(); job; job = queue.shift()) {
+        const browser = await chromium.launch();
         await job
           .run(browser)
           .catch((error) => report(job.route, `Capture failed: ${error.message}`, true));
+        await browser.close();
       }
-      await browser.close();
     }),
   );
 }
