@@ -2,16 +2,20 @@
 import '@fontsource-variable/archivo/wdth.css';
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import { useLenis } from '@/composables/useLenis';
+import { useFilm } from './useFilm';
 import { useTurntable } from './useTurntable';
 
 useLenis();
 
-const second = useTemplateRef<HTMLElement>('second');
+const reel = useTemplateRef<HTMLElement>('reel');
+const film = useTemplateRef<HTMLCanvasElement>('film');
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas');
 const swinger = useTemplateRef<HTMLElement>('swinger');
 
-const near = ref(0); // 0 at the top, 1 once the close-up fills the screen
-const facing = computed(() => -0.25 + near.value * 1.1);
+const clamp = (n: number) => Math.min(1, Math.max(0, n));
+const near = ref(0); // 0 at the top, 1 once the film has taken over from the holder you can turn
+const played = ref(0); // how far through the film
+const facing = computed(() => -0.25 + near.value * 1.25);
 const colors = [
     { id: 'white', label: 'White', swatch: '#f1f0ec' },
     { id: 'pink', label: 'Pink', swatch: '#e59ab4' },
@@ -29,13 +33,38 @@ const angle = computed({
     set: (deg: number) => { turn.value = deg / 36 - facing.value; },
 });
 
+// Scroll share against film share: it lingers wherever there's something to read.
+const PACE = [[0, 0], [0.08, 0.014], [0.23, 0.18], [0.35, 0.21], [0.43, 0.325], [0.59, 0.415], [0.95, 1], [1, 1]] as const;
+// With reduced motion the film is four stills instead.
+const STILLS = [[0.12, 0], [0.4, 0.19], [0.72, 0.36], [1.01, 0.96]] as const;
+const calm = ref(false);
+const reelTime = computed(() => {
+    const p = played.value;
+    if (calm.value) return STILLS.find(([until]) => p < until)![1];
+    const i = Math.max(1, PACE.findIndex(([at]) => at >= p));
+    const [[a, from], [b, to]] = [PACE[i - 1], PACE[i]];
+    return from + ((to - from) * (p - a)) / (b - a);
+});
+const { started } = useFilm(film, reelTime, computed(() => near.value > 0));
+
+// When each caption is on screen, as a share of the film.
+const beats = [[-0.1, 0.08], [0.22, 0.35], [0.42, 0.59], [0.92, 1.1]] as const;
+const FADE = 0.025;
+const shown = (i: number) => {
+    const [from, to] = beats[i];
+    const arrived = clamp((near.value - 0.94) / 0.06);
+    return arrived * clamp(Math.min((played.value - from) / FADE + 1, (to - played.value) / FADE + 1));
+};
 let scroller: HTMLElement | null = null;
 const onScroll = () => {
-    if (!second.value || !scroller) return;
+    if (!reel.value || !scroller) return;
     const h = scroller.clientHeight;
-    near.value = Math.min(1, Math.max(0, 1 - second.value.getBoundingClientRect().top / h));
+    const { top, height } = reel.value.getBoundingClientRect();
+    near.value = clamp(1 - top / h);
+    played.value = clamp(-top / (height - h));
 };
 onMounted(() => {
+    calm.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     scroller = document.querySelector('#main-content');
     scroller?.addEventListener('scroll', onScroll, { passive: true });
 });
@@ -50,7 +79,10 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
                     <source media="(max-aspect-ratio: 95/100)" srcset="/pickle-pockets/court-tall.webp" />
                     <img src="/pickle-pockets/court.webp" alt="" fetchpriority="high" />
                 </picture>
-                <div class="veil" :style="{ opacity: near * 0.45 }" />
+            </div>
+
+            <div class="layer reel-layer" :style="{ opacity: started ? clamp((near - 0.78) / 0.14) : 0 }">
+                <canvas ref="film" class="film" width="1440" height="900" role="img" aria-label="The holder clips onto a backpack by the court, a hand pulls a ball out of it, and the ball gets hit over the net" />
             </div>
 
             <div class="chapters">
@@ -71,17 +103,27 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll));
                     </div>
                 </section>
 
-                <section ref="second" class="closer">
-                    <div class="copy">
-                        <h2>It started with one late-night print</h2>
-                        <p>When I started playing, the balls rolled around in the bottom of my bag and I was always digging for one. I couldn’t find anything that fixed it, so I drew something up and printed it on my own 3D printer.</p>
-                        <p>Then my friends at the courts wanted one too.</p>
-                        <p>You push a ball in and it stays put. You pull and it comes out. The plastic is PETG, which bends a little before it would ever break, so it can do that all day.</p>
+                <section ref="reel" class="reel">
+                    <div class="stage">
+                        <div class="caption bag" :style="{ '--on': shown(0) }">
+                            <h2>It started at the bottom of my bag</h2>
+                            <p>When I started playing, the balls rolled around in there and I was always digging for one.</p>
+                        </div>
+                        <div class="caption clip" :style="{ '--on': shown(1) }">
+                            <h2>Then came one late-night print</h2>
+                            <p>I couldn’t find anything that fixed it, so I drew something up and printed it on my own 3D printer.</p>
+                        </div>
+                        <div class="caption take" :style="{ '--on': shown(2) }">
+                            <p>You push a ball in and it stays put. You pull and it comes out. The plastic is PETG, which bends a little before it would ever break, so it can do that all day.</p>
+                        </div>
+                        <div class="caption hit" :style="{ '--on': shown(3) }">
+                            <p class="big">Then my friends at the courts wanted one too.</p>
+                        </div>
                     </div>
                 </section>
             </div>
 
-            <div class="layer front">
+            <div class="layer front" :style="{ visibility: near < 1 ? 'visible' : 'hidden' }">
                 <div class="place" :style="{ '--near': near }">
                     <div ref="swinger" class="swinger">
                         <canvas ref="canvas" :class="{ ready }" width="800" height="1032" role="img" :aria-label="`A ${color} 3D-printed holder on a carabiner, with three yellow pickleballs pressed into it`" />
@@ -123,12 +165,34 @@ h2 { font-size: clamp(2rem, 3.6vw, 3.5rem); }
 
 .journey { display: grid; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .layer, .chapters { grid-area: 1 / 1; min-width: 0; }
-.layer { position: sticky; top: 0; height: 100vh; height: 100dvh; pointer-events: none; }
+.layer { position: sticky; top: 0; overflow-x: clip; height: 100vh; height: 100dvh; pointer-events: none; }
 .chapters { position: relative; }
 
 .back img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 60% 50%; }
 .back::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(12 13 18 / 0.72), rgb(12 13 18 / 0.35) 42%, transparent 66%); }
-.veil { position: absolute; inset: 0; background: var(--night); }
+
+.reel { height: 880vh; }
+.stage { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; }
+.film { display: block; width: 100%; height: 100%; object-fit: cover; }
+.caption {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1.1rem;
+    padding: 5rem 5vw;
+    opacity: var(--on);
+    background: linear-gradient(270deg, rgb(12 13 18 / 0.78), rgb(12 13 18 / 0.5) 30%, transparent 56%);
+    pointer-events: none;
+}
+.caption > * { width: min(27rem, 32vw); margin-left: auto; }
+.caption p { font-size: clamp(1.2rem, 1.55vw, 1.6rem); line-height: 1.4; text-wrap: pretty; }
+.caption .big { font-size: clamp(2rem, 3.6vw, 3.5rem); font-stretch: 125%; font-weight: 500; letter-spacing: -0.035em; line-height: 1; text-wrap: balance; }
+/* The hand comes in from the right here, so this one sits up in the sky. */
+@media (min-aspect-ratio: 95/100) {
+    .caption.take { justify-content: flex-start; padding-top: 13vh; color: var(--night); background: radial-gradient(60vw 60vh at 100% 0, rgb(246 238 243 / 0.85), transparent); }
+}
 
 .place {
     position: absolute;
@@ -137,14 +201,14 @@ h2 { font-size: clamp(2rem, 3.6vw, 3.5rem); }
     height: 94%;
     aspect-ratio: 800 / 1032;
     transform-origin: 50% 0;
-    transform: translateX(-50%) scale(calc(1 + 0.12 * var(--near)));
+    transform: translate(-50%, calc(-150% * var(--near) * var(--near) * var(--near))) scale(calc(1 + 0.12 * var(--near)));
 }
 .swinger { height: 100%; transform-origin: 50% 0; }
 .grab { position: absolute; inset: 40% 10% 4%; border-radius: 40%; pointer-events: auto; touch-action: pan-y; cursor: grab; }
 .grab:active { cursor: grabbing; }
 
-canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 400ms ease; }
-canvas.ready { opacity: 1; }
+.swinger canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 400ms ease; }
+.swinger canvas.ready { opacity: 1; }
 
 .hero { display: flex; flex-direction: column; justify-content: flex-end; height: 100vh; height: 100dvh; min-height: 38rem; padding: 5rem 5vw 3.5rem; }
 h1 { max-width: 6em; margin-bottom: 1.6rem; font-size: clamp(3.5rem, 7.4vw, 8rem); line-height: 0.88; }
@@ -169,10 +233,6 @@ fieldset input:checked { box-shadow: 0 0 0 3px var(--night), 0 0 0 6px #fff; }
 }
 @media (hover: hover) { .business a:hover { background: var(--ball); } }
 
-.closer { display: flex; align-items: center; min-height: 100vh; min-height: 100dvh; margin-top: 30vh; padding: 5rem 5vw; }
-.copy { width: min(30rem, 42vw); }
-.copy > * + * { margin-top: 1.1rem; }
-
 .business { position: relative; padding: clamp(5rem, 12vh, 9rem) 5vw; background: var(--night); }
 .business::before { content: ""; position: absolute; inset: auto 0 100%; height: 40vh; background: linear-gradient(0deg, var(--night), transparent); pointer-events: none; }
 .business h2 { max-width: 15em; }
@@ -186,13 +246,16 @@ fieldset input:checked { box-shadow: 0 0 0 3px var(--night), 0 0 0 6px #fff; }
     .controls { margin-top: 1rem; }
     .back img { object-position: 50% 0; }
     .back::after { background: linear-gradient(0deg, rgb(12 13 18 / 0.88) 20%, rgb(12 13 18 / 0.5) 45%, transparent 62%); }
-    .place { left: 50%; height: 54%; transform: translateX(-50%) scale(calc(1 - 0.06 * var(--near))); }
-    .closer { align-items: flex-end; padding: 50vh 1.25rem 2.5rem; margin-top: 15vh; }
-    .copy { width: 100%; }
-    .copy > * + * { margin-top: 0.8rem; }
+    .place { left: 50%; height: 54%; transform: translate(-50%, calc(-150% * var(--near) * var(--near) * var(--near))); }
+    .reel { height: 740vh; }
+    .caption { justify-content: flex-end; gap: 0.7rem; padding: 0 1.25rem 2.5rem; background: linear-gradient(0deg, rgb(12 13 18 / 0.92) 12%, rgb(12 13 18 / 0.6) 32%, transparent 52%); }
+    .caption > * { width: 100%; }
+    .caption p { font-size: 1.1rem; }
+    .caption .big { font-size: 1.9rem; }
+    .business::before { height: 8vh; }
     .story { grid-template-columns: 1fr; gap: 1.25rem; }
 }
-@media (prefers-reduced-motion: reduce) { canvas, .business a { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .swinger canvas, .business a { transition: none; } }
 
 /* Text fades as it scrolls up over the scene. */
 @supports (animation-timeline: view()) {
