@@ -110,7 +110,10 @@ async function screenshots(browser, route, size, theme) {
   try {
     await settle(page);
     const shoot = async (label) => {
-      const image = await page.screenshot({ type: 'jpeg', quality: 72 });
+      const image = await page.screenshot({ type: 'jpeg', quality: 72 }).catch((error) => {
+        console.log(`${route} (${size}, ${theme}, ${label}): ${error.message}`);
+        throw new Error(`${error.message} (${size}, ${theme}, at ${label})`);
+      });
       add(route, { group: `${size}, ${theme}`, label, type: 'image/jpeg', data: image.toString('base64') });
     };
     await shoot('top');

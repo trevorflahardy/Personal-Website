@@ -57,7 +57,7 @@ jobs:
         run: bun run build
 
       - name: Capture Pages
-        run: NODE_PATH="$PLAYWRIGHT/node_modules" node .github/scripts/capture.cjs preview
+        run: DEBUG=pw:browser NODE_PATH="$PLAYWRIGHT/node_modules" node .github/scripts/capture.cjs preview
 
       - name: Upload Part
         uses: actions/upload-artifact@v7
