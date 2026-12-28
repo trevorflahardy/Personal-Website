@@ -30,7 +30,8 @@ import { breath, warmUp } from "./warm";
 import { Gym } from "./gym";
 import { DEPTH, PLACES, PLOT_LIFT } from "./map";
 import { PHOTO, RoomModel, TABLE } from "./room";
-import { onLabel, table, WORLD_KEYS, type WorldKey } from "./state";
+import { isArrived } from "@/boot/boot";
+import { markTableSettled, onLabel, table, WORLD_KEYS, type WorldKey } from "./state";
 import { Town } from "./town";
 import { Weather } from "./weather";
 import type { World } from "./world";
@@ -137,8 +138,9 @@ export class Table {
         try {
             const buffers = await Promise.all(files);
             const font: Font = new FontLoader().parse(await letters);
-            // Let the page arrive first, unless they are already on their way.
-            for (let wait = 0; wait < 10 && this.progress < 0.02 && !this.still; wait++) await breath(100);
+            // Let the page arrive first, unless it is still behind the loading
+            // screen or they are already on their way.
+            for (let wait = 0; wait < 10 && isArrived.value && this.progress < 0.02 && !this.still; wait++) await breath(100);
             const models: Record<string, GLTF> = {};
             for (const [i, name] of names.entries()) {
                 models[name] = await this.loader.parseAsync(buffers[i], "");
@@ -176,6 +178,8 @@ export class Table {
             this.wake();
         } catch (error) {
             console.warn("The town could not load.", error);
+        } finally {
+            markTableSettled();
         }
     }
 

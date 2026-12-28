@@ -1,12 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useRoute } from 'vue-router';
+import { useMediaQuery } from '@vueuse/core';
 import { useTheme } from '@/composables/useTheme';
+import { fetching, FITS, replayFilm } from '@/intro/film';
 
 const { theme, toggle: toggleTheme } = useTheme();
 
 const toggleThemeIcon = computed(() => {
 	return theme.value === 'dark' ? 'pi-moon' : 'pi-sun';
 });
+
+// The intro film ends on the home page, on screens it was made for.
+const route = useRoute();
+const fits = useMediaQuery(FITS);
+const hasIntro = computed(() => route.path === '/' && fits.value);
 
 </script>
 
@@ -21,6 +29,13 @@ const toggleThemeIcon = computed(() => {
 			<Transition name="slide-up">
 				<i class="pi absolute text-white/90" :class="toggleThemeIcon" :key="theme" />
 			</Transition>
+		</button>
+
+		<button v-if="hasIntro" type="button" :aria-busy="fetching"
+			class="ml-auto h-8 px-3 rounded-full flex flex-row items-center gap-2 text-sm text-white/75 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+			@click="replayFilm()">
+			<i class="pi text-xs" :class="fetching ? 'pi-spinner pi-spin' : 'pi-replay'" aria-hidden="true" />
+			Replay intro
 		</button>
 	</footer>
 </template>

@@ -32,6 +32,14 @@ export const atTable = shallowRef(false);
 /** True while the cursor is on something in a world that can be clicked. */
 export const onLabel = shallowRef(false);
 
+let settle: () => void;
+
+/** Resolves once the town is ready to be seen, or once it is clear that it won't come. */
+export const tableSettled = new Promise<void>((resolve) => {
+    settle = resolve;
+});
+export const markTableSettled = () => settle();
+
 type Listener = (open: boolean) => void;
 let open = false;
 let listener: Listener | null = null;

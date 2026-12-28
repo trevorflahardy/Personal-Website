@@ -6,8 +6,9 @@ import { router } from './router';
 import { MotionPlugin } from '@vueuse/motion'
 import { vReveal } from './directives/reveal';
 import { vMagnetic } from './directives/magnetic';
-import { vGlassPane } from './glass/registry';
 import { startBoot, trackBootAsset } from './boot/boot';
+import { glassSettled, vGlassPane } from './glass/registry';
+import { tableSettled } from './worlds/state';
 import { firstScreenImages } from './boot/first-screen';
 import { loadFilm, wantsFilm } from './intro/film';
 
@@ -24,7 +25,19 @@ createApp(App)
 router.isReady().then(() => {
     const route = router.currentRoute.value;
     if (!route.meta.fullBleed) trackBootAsset(import('./glass/stage'));
-    if (wantsFilm(route)) trackBootAsset(loadFilm, 4);
+    if (wantsFilm(route)) trackBootAsset(loadFilm, 12);
 }, () => {});
 
-startBoot(router, () => firstScreenImages(router.currentRoute.value));
+/** The town is the last thing to get ready. A slow phone goes on without it. */
+const TOWN_CEILING_MS = 25_000;
+
+startBoot(
+    router,
+    () => firstScreenImages(router.currentRoute.value),
+    () => {
+        const route = router.currentRoute.value;
+        if (route.meta.fullBleed) return [];
+        if (route.path !== '/') return [glassSettled];
+        return [glassSettled, Promise.race([tableSettled, new Promise((done) => setTimeout(done, TOWN_CEILING_MS))])];
+    },
+);

@@ -21,7 +21,7 @@ The large panels (sidebar, main panel, footer) are real three.js glass. `src/gla
 - The CSS classes below still style small and nested surfaces. They also carry the whole page when there is no usable GPU, so keep them working.
 - Add `?glass=css` or `?glass=webgl` to the address to force either one.
 - Write only `backdrop-filter`, never `-webkit-backdrop-filter`. The build adds the prefix, and a hand-written one makes it drop the standard property, which leaves Chrome and Edge with no blur.
-- `src/main.ts` preloads the renderer behind the boot veil. `glassSettled` in `src/glass/registry.ts` resolves after the site mounts and the first glass frame is drawn, so never make the veil wait on it.
+- `src/main.ts` preloads the renderer behind the boot veil. On a first visit the site mounts behind that veil, which stays until `glassSettled` (`src/glass/registry.ts`) and, on the home page, `tableSettled` (`src/worlds/state.ts`) resolve. Every path that gives up on WebGL has to resolve both. `isArrived` in `src/boot/boot.ts` says when the visitor can see the page, so start anything meant to be seen from there, not from mount.
 
 ## 1. The Orb Principle (non-negotiable)
 
