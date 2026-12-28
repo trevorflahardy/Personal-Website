@@ -15,6 +15,7 @@ import { connectPanes, roomLight, type GlassPaneOptions } from "./registry";
 import { Room, type Theme } from "./room";
 import { connectTable, table } from "@/worlds/state";
 import type { Table } from "@/worlds/table";
+import { isArrived } from "@/boot/boot";
 
 // The WebGL stage: the room, the panes in front of it, and the light. The
 // camera is set so that the plane z = 0 lines up with the page, one unit to
@@ -354,10 +355,13 @@ export class GlassStage {
         const rect = pane.element.getBoundingClientRect();
         pane.layout(rect.width, rect.height);
 
-        if (pane.bornAt < 0) {
+        // Behind the loading screen a pane is drawn whole, so that its shaders are
+        // ready. It arrives once the visitor can see it.
+        const hidden = !isArrived.value;
+        if (pane.bornAt < 0 && !hidden) {
             pane.bornAt = still ? -Infinity : now + this.birthDelay(rect);
         }
-        const born = easeOut(clamp01((now - pane.bornAt) / 1100));
+        const born = hidden ? 1 : easeOut(clamp01((now - pane.bornAt) / 1100));
         // A pane squeezed to nothing (the sidebar closing) thins to clear air.
         const room = smooth(clamp01((rect.width - 40) / 140));
         // A pane can also be told to melt away while its element stays.

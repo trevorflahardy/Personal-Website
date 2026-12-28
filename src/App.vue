@@ -8,7 +8,7 @@ import Hero from './components/Hero.vue';
 import Footer from './components/Footer.vue';
 import Background from './components/Background.vue';
 import { useGlassGlow } from './composables/useGlassGlow';
-import { isBooted } from './boot/boot';
+import { isArrived, isBooted } from './boot/boot';
 import { film } from './intro/film';
 import IntroFilm from './intro/IntroFilm.vue';
 import WindowPortal from './pages/home/windows/WindowPortal.vue';
@@ -24,9 +24,9 @@ const isFullBleed = computed(() => Boolean(route.meta?.fullBleed));
 </script>
 
 <template>
-	<!-- Mounts only once the boot veil starts to clear, so every entrance
-	     animation is seen. See src/boot/boot.ts. -->
-	<main v-if="isBooted" class="h-screen w-screen" :class="isFullBleed ? '' : 'grain-overlay theme-scope'">
+	<!-- On a first visit this mounts behind the loading screen and gets ready
+	     there. See src/boot/boot.ts. -->
+	<main v-if="isBooted" :inert="Boolean(film)" class="h-screen w-screen" :class="isFullBleed ? '' : 'grain-overlay theme-scope'">
 		<!-- The default ambient background is hidden when a page takes over. -->
 		<Background v-show="!isFullBleed" :active="!isFullBleed" class="z-10 absolute" />
 
@@ -46,5 +46,5 @@ const isFullBleed = computed(() => Boolean(route.meta?.fullBleed));
 	<WindowPortal v-if="isBooted" />
 
 	<!-- The page is already running underneath, so the film can hand over to it. -->
-	<IntroFilm v-if="isBooted && film" :video="film" />
+	<IntroFilm v-if="isBooted && film" :video="film" :ready="isArrived" />
 </template>

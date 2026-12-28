@@ -40,7 +40,6 @@
         display: grid;
         place-items: center;
         background: #000;
-        cursor: pointer;
       }
       #boot > * {
         grid-area: 1 / 1;
@@ -86,8 +85,8 @@
         color: rgba(255, 255, 255, 0.85);
         font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
       }
-      .boot-error button {
-        margin-top: 12px;
+      .boot-error button,
+      .boot-skip {
         padding: 8px 20px;
         border: 1px solid rgba(255, 255, 255, 0.3);
         border-radius: 999px;
@@ -95,6 +94,19 @@
         color: inherit;
         font: inherit;
         cursor: pointer;
+      }
+      .boot-error button {
+        margin-top: 12px;
+      }
+      .boot-skip {
+        place-self: end center;
+        margin-bottom: 48px;
+        color: rgba(255, 255, 255, 0.85);
+        font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+        animation: boot-fade 0.6s ease-out backwards;
+      }
+      .boot-skip[hidden] {
+        display: none;
       }
 
       /* Everything has loaded: the light bursts outward and the veil dissolves. */
@@ -122,9 +134,6 @@
         animation: none;
       }
 
-      #boot[data-state="failed"] {
-        cursor: auto;
-      }
       #boot[data-state="failed"] .boot-error {
         display: block;
       }
@@ -162,6 +171,8 @@
         <circle class="boot-arc" cx="88" cy="88" r="86" pathLength="1" />
       </svg>
       <div class="boot-core"></div>
+      <!-- Only shown when the intro film is slow to load. -->
+      <button type="button" class="boot-skip" hidden>Skip intro</button>
       <div class="boot-error" role="alert">
         <div>The site couldn't finish loading.</div>
         <button type="button" onclick="location.reload()">Reload</button>

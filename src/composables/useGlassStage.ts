@@ -3,6 +3,7 @@ import { useRoute } from "vue-router";
 import { useTheme } from "@/composables/useTheme";
 import { markGlassSettled, setGlassMode } from "@/glass/registry";
 import type { GlassStage } from "@/glass/stage";
+import { markTableSettled } from "@/worlds/state";
 
 interface TiltedElement extends HTMLElement {
     vanillaTilt?: { destroy(): void };
@@ -28,6 +29,7 @@ export function useGlassStage(canvas: Ref<HTMLCanvasElement | null>, active: () 
         stage = null;
         setGlassMode("css");
         markGlassSettled();
+        markTableSettled();
     };
 
     const begin = async () => {
@@ -60,7 +62,10 @@ export function useGlassStage(canvas: Ref<HTMLCanvasElement | null>, active: () 
     };
 
     onMounted(() => {
-        if (abandoned || !active()) markGlassSettled();
+        if (abandoned || !active()) {
+            markGlassSettled();
+            markTableSettled();
+        }
         if (active()) begin();
     });
     onBeforeUnmount(() => {

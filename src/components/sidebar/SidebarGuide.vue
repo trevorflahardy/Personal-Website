@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { shallowRef, onMounted, onBeforeUnmount } from "vue";
+import { shallowRef, onBeforeUnmount, watch } from "vue";
 import { useRoute } from "vue-router";
 import { onTour } from "@/pages/home/windows/slide";
 import { useSidebarGuide } from "@/composables/useSidebarGuide";
+import { isArrived } from "@/boot/boot";
+import { film } from "@/intro/film";
 
 const { showGuide, dismiss } = useSidebarGuide();
 const route = useRoute();
@@ -12,15 +14,16 @@ const leaving = shallowRef(false);
 let showTimer: ReturnType<typeof setTimeout> | null = null;
 let autoTimer: ReturnType<typeof setTimeout> | null = null;
 
-onMounted(() => {
-    if (!showGuide.value) return;
+// Not while the loading screen or the intro film covers it.
+watch(() => isArrived.value && !film.value, (inView) => {
+    if (!inView || showTimer || !showGuide.value) return;
     // Delayed appearance — let the page settle first
     showTimer = setTimeout(() => {
         visible.value = true;
         // Auto-dismiss after 9 seconds if user hasn't interacted
         autoTimer = setTimeout(() => leave(), 9000);
     }, 1600);
-});
+}, { immediate: true });
 
 onBeforeUnmount(() => {
     if (showTimer) clearTimeout(showTimer);
