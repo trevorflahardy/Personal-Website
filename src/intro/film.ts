@@ -12,6 +12,8 @@ import { onAnyKeyHeld } from "./hold";
 const SEEN_KEY = "intro-seen";
 /** A download that has stopped for this long is given up. */
 const STALL_MS = 10_000;
+/** How long the browser gets to open the downloaded film. */
+const OPEN_MS = 4_000;
 /** The loading screen offers to skip the film once it has taken this long. */
 const OFFER_SKIP_MS = 5_000;
 /** The film's last frame holds the site's window only where that window floats. */
@@ -40,11 +42,13 @@ export function wantsFilm(route: RouteLocationNormalizedLoaded): boolean {
 }
 
 /** The last film that was downloaded, so that a replay starts at once. */
-let kept: { name: string; url: string } | null = null;
+let kept: { name: string; file: Blob } | null = null;
+/** WebKit sometimes never opens a downloaded copy. */
+let opensCopies = true;
 
 /** Downloads all of it. Browsers left to buffer by themselves start too early. */
 async function download(name: string, report: (progress: number) => void, signal: AbortSignal) {
-    if (kept?.name === name) return kept.url;
+    if (kept?.name === name) return kept.file;
     const stalled = new AbortController();
     let timer = 0;
     const alive = () => {
@@ -67,32 +71,56 @@ async function download(name: string, report: (progress: number) => void, signal
             received += part.value.length;
             if (size) report(received / size);
         }
-        if (kept) URL.revokeObjectURL(kept.url);
-        const type = name.endsWith("webm") ? "video/webm" : "video/mp4";
-        kept = { name, url: URL.createObjectURL(new Blob(parts, { type })) };
-        return kept.url;
+        kept = { name, file: new Blob(parts, { type: "video/mp4" }) };
+        return kept.file;
     } finally {
         window.clearTimeout(timer);
         signal.removeEventListener("abort", stop);
     }
 }
 
+/** Opens the film. Gives up if the browser doesn't, so nobody waits for nothing. */
+async function canPlay(video: HTMLVideoElement, url: string, signal: AbortSignal) {
+    const done = new AbortController();
+    let timer = 0;
+    try {
+        await new Promise<void>((resolve, reject) => {
+            const once = { once: true, signal: done.signal };
+            video.addEventListener("canplaythrough", () => resolve(), once);
+            video.addEventListener("error", () => reject(video.error), once);
+            signal.addEventListener("abort", () => reject(signal.reason), once);
+            timer = window.setTimeout(() => reject(new Error("The film did not open")), OPEN_MS);
+            video.src = url;
+        });
+    } finally {
+        window.clearTimeout(timer);
+        done.abort();
+    }
+}
+
 async function prepare(report: (progress: number) => void, signal: AbortSignal) {
     const video = document.createElement("video");
     const theme = useTheme().isDark.value ? "night" : "day";
-    // AV1 is about half the size. Safari only plays it on newer chips.
-    const av1 = video.canPlayType(`video/webm; codecs="av01.0.09M.10"`) === "probably";
-    const url = await download(`${theme}.${av1 ? "webm" : "mp4"}`, report, signal);
+    // AV1 is about half the size. Safari only plays it on newer chips. It has to
+    // be an MP4: WebKit freezes on a WebM that was downloaded first.
+    const av1 = video.canPlayType(`video/mp4; codecs="av01.0.09M.10, mp4a.40.2"`) === "probably";
+    const name = `${theme}${av1 ? "-av1" : ""}.mp4`;
+    const file = await download(name, report, signal);
     signal.throwIfAborted();
     video.preload = "auto";
     video.playsInline = true;
-    const ready = new Promise<void>((resolve, reject) => {
-        video.addEventListener("canplaythrough", () => resolve(), { once: true });
-        video.addEventListener("error", () => reject(video.error), { once: true });
-        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-    });
-    video.src = url;
-    await ready;
+    if (opensCopies) {
+        const url = URL.createObjectURL(file);
+        try {
+            await canPlay(video, url, signal);
+        } catch {
+            URL.revokeObjectURL(url);
+            signal.throwIfAborted();
+            opensCopies = false;
+        }
+    }
+    // The browser has the file in its cache by now, so the plain address is quick.
+    if (!opensCopies) await canPlay(video, `/intro/${name}`, signal);
     film.value = video;
 }
 
@@ -145,7 +173,9 @@ function rememberFilm() {
 }
 
 export function endFilm() {
-    film.value?.pause();
+    const video = film.value;
     film.value = null;
+    video?.pause();
+    if (video?.src.startsWith("blob:")) URL.revokeObjectURL(video.src);
     rememberFilm();
 }
