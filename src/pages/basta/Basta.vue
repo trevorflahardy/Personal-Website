@@ -86,7 +86,7 @@ const messy = useTemplateRef<InstanceType<typeof MessyPage>>('messy');
             <div class="story">
                 <h2>Why I’m building it</h2>
                 <p>Saving a recipe shouldn’t need an account, a subscription or a pop-up. So Basta has none of them, and no ads or tracking either. In my notes the name also stands for Banishing Annoying Subscriptions, Tracking, and Ads.</p>
-                <p>Your recipes are read on your iPhone and kept on your iPhone. I can’t see them, and I don’t want to.</p>
+                <p>Your recipes are read on your iPhone, and kept on your iPhone and in your own iCloud. I can’t see them, and I don’t want to.</p>
             </div>
             <div class="story">
                 <h2>Where it is now</h2>

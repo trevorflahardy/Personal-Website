@@ -16,7 +16,7 @@ The section headings are one sentence, Trev's App Store line, broken at its comm
 - `public/basta/` (support and privacy) is a separate site that Apple needs. Its source is `docs/site/` in the Basta repo: copy it from there, don't edit it here, and ask Trev before publishing new wording.
 - Write "Basta". All capitals is only for the logo.
 - Say only what the app does. The facts are in the private Basta repo (README, CHANGELOG, `docs/app-store.md`). Don't claim timers, unit conversion, meal plans or reading video, and don't name other apps.
-- "Kept on your iPhone" stops being true if iCloud sync ships. "Where it is now" changes with testing and launch.
+- Recipes are kept on the iPhone and in the person's own iCloud, since the iCloud beta (December 31, 2026). "Where it is now" changes with testing and launch.
 - Search labels, aisles, questions and reasons in the demos are ones the app really uses. Keep them that way.
 - The dishes in `public/basta-app/` are Trev's own renders made for Basta. No stock photos.
 - Colors are the tokens at the top of `Basta.vue`, copied from the app's theme, light and dark.
